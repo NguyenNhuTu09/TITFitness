@@ -1,70 +1,89 @@
 package com.titfitness.exercise;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.titfitness.common.exception.ResourceNotFoundException;
-import java.util.Optional;
-import java.util.List;
-import java.util.ArrayList;
-import com.titfitness.exercise.dto.ExerciseDTO;
+import com.titfitness.common.security.CurrentUser;
+import com.titfitness.exercise.dto.ExerciseRequest;
+import com.titfitness.exercise.dto.ExerciseResponse;
+import com.titfitness.user.UserService;
+import com.titfitness.user.dto.PublicUserResponse;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
-@Transactional
+@RequiredArgsConstructor
 public class ExerciseService {
-     
-     @Autowired
-     private ExerciseRepository exerciseRepository;
 
-     public ExerciseService(){
+     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
+
+     private final ExerciseRepository exerciseRepository;
+     private final UserService userService;
+
+     public List<ExerciseResponse> findAll() {
+          return toResponses(exerciseRepository.findAll(NEWEST_FIRST));
      }
 
-     public ExerciseService(ExerciseRepository thExerciseRepository){
-          exerciseRepository = thExerciseRepository;
+     public ExerciseResponse findById(String id) {
+          return toResponse(getExercise(id));
      }
 
-     public static Exercise getExerDTOFromExer(ExerciseDTO exerciseDTO){
-          Exercise exercise = new Exercise(exerciseDTO);
-          return exercise;
+     public ExerciseResponse create(ExerciseRequest request, CurrentUser currentUser) {
+          Exercise exercise = new Exercise();
+          exercise.setUserId(currentUser.id());
+          apply(request, exercise);
+          return toResponse(exerciseRepository.save(exercise));
      }
 
-     public static ExerciseDTO getExerFromExerDTO(Exercise exercise){
-          ExerciseDTO exerciseDTO = new ExerciseDTO(exercise);
-          return exerciseDTO;
+     public ExerciseResponse update(String id, ExerciseRequest request, CurrentUser currentUser) {
+          Exercise exercise = getExercise(id);
+          currentUser.requireOwnerOrAdmin(exercise.getUserId());
+          apply(request, exercise);
+          return toResponse(exerciseRepository.save(exercise));
      }
 
-     public List<ExerciseDTO> listExercises(){
-          List<Exercise> exercises = exerciseRepository.findAll();
-          List<ExerciseDTO> exerciseDTOs = new ArrayList<>();
-
-          for(Exercise exercise: exercises){
-               ExerciseDTO exerciseDTO = getExerFromExerDTO(exercise);
-               exerciseDTOs.add(exerciseDTO);
-          }
-          return exerciseDTOs;
+     public void delete(String id, CurrentUser currentUser) {
+          Exercise exercise = getExercise(id);
+          currentUser.requireOwnerOrAdmin(exercise.getUserId());
+          exerciseRepository.delete(exercise);
      }
 
-     public Exercise addExer(ExerciseDTO exerciseDTO){
-          Exercise exercise = getExerDTOFromExer(exerciseDTO);
-          exerciseRepository.save(exercise);
-          return exercise;
+     private Exercise getExercise(String id) {
+          return exerciseRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Exercise " + id + " not found"));
      }
 
-     public Exercise getSingleExer(String theId) throws DataAccessException{
-          Optional<Exercise> optionalExercise = exerciseRepository.findById(theId);
-          if(!optionalExercise.isPresent()){
-               throw new ResourceNotFoundException("Bài tập không tồn tại");
-          }
-          return optionalExercise.get();
+     private ExerciseResponse toResponse(Exercise exercise) {
+          return toResponses(List.of(exercise)).getFirst();
      }
 
-     public void deleteExer(String theId) throws DataAccessException{
-          Optional<Exercise> optionalExercise = exerciseRepository.findById(theId);
-          if(!optionalExercise.isPresent()){
-               throw new ResourceNotFoundException("Bài tập không tồn tại");
-          }
-          exerciseRepository.deleteById(theId);
+     private List<ExerciseResponse> toResponses(List<Exercise> exercises) {
+          Map<String, PublicUserResponse> authors = userService.publicProfiles(
+                    exercises.stream().map(Exercise::getUserId).toList());
+          return exercises.stream()
+                    .map(exercise -> ExerciseResponse.from(exercise, authors.get(exercise.getUserId())))
+                    .toList();
+     }
+
+     private static void apply(ExerciseRequest request, Exercise exercise) {
+          exercise.setNameExer(request.nameExer());
+          exercise.setTypeExer(request.typeExer());
+          exercise.setImageExer(request.imageExer());
+          exercise.setSupport(request.support());
+          exercise.setRation(request.ration());
+          exercise.setCalo(request.calo());
+          exercise.setTime(request.time());
+          exercise.setDifficulty(request.difficulty());
+          exercise.setTargetAudience(request.targetAudience());
+          exercise.setDescExer(request.descExer());
+          exercise.setProcessing(request.processing() == null
+                    ? List.of()
+                    : request.processing().stream()
+                              .map(step -> new Exercise.Processing(step.imageProcess(), step.descProcess()))
+                              .toList());
      }
 }

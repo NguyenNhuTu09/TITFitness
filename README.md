@@ -12,8 +12,7 @@ TIT Fitness is an application that helps users share and learn how to create hea
 
 Ensure you have the following installed:
 - [Node.js](https://nodejs.org/) (for the frontend)
-- [Java JDK 11](https://www.oracle.com/java/technologies/javase-jdk11-downloads.html) (for the backend)
-- [Maven](https://maven.apache.org/) (for the backend)
+- [Java JDK 21](https://adoptium.net/) (for the backend; Maven is bundled as `./mvnw`)
 - [MongoDB](https://www.mongodb.com/) (for the database)
 
 ### Frontend
@@ -40,9 +39,21 @@ Ensure you have the following installed:
     cd TITFitness/backend
     ```
 
-2. Install the dependencies and build the project:
+2. Create `backend/.env` from `backend/.env.example` and fill in:
+    - `MONGODB_URI`, `MONGODB_DATABASE`
+    - `CLOUDINARY_URL`
+    - `JWT_SECRET`: at least 32 random bytes, e.g. `openssl rand -base64 48`
+    - `CORS_ALLOWED_ORIGINS`: defaults to `http://localhost:5173`
+
+3. If you are upgrading an existing database, run the migrations once (in order):
     ```bash
-    mvn clean install
+    mongosh "$MONGODB_URI" --file scripts/migrations/001-normalize-user-emails.js
+    mongosh "$MONGODB_URI" --file scripts/migrations/002-typed-dates-and-plan-status.js
+    ```
+
+4. Build and run the tests:
+    ```bash
+    ./mvnw clean verify
     ```
 
 
@@ -55,13 +66,16 @@ Ensure you have the following installed:
 
 2. Start the Spring Boot application:
     ```bash
-    mvn spring-boot:run
+    ./mvnw spring-boot:run
     ```
 
 The backend will be running on:
     ```url
     http://localhost:8080
     ```
+
+API documentation (Swagger UI) is at http://localhost:8080/swagger-ui.html.
+Log in with `POST /api/v1/auth/login`, then use **Authorize** with the returned `accessToken`.
 
 ### Running the Frontend
 

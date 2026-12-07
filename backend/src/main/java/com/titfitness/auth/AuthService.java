@@ -43,7 +43,7 @@ public class AuthService {
           user.setEmail(email);
           user.setPassword(passwordService.hash(request.password()));
           user.setUserName(request.userName());
-          user.setDate(request.date());
+          user.setBirthDate(request.birthDate());
           user.setPhone(request.phone());
           user.setGender(request.gender());
           user.setAddress(request.address());

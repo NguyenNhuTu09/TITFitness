@@ -1,6 +1,7 @@
 package com.titfitness.user.dto;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import com.titfitness.user.Role;
 import com.titfitness.user.User;
@@ -11,7 +12,7 @@ public record UserResponse(
           String lastFirstName,
           String email,
           String userName,
-          String date,
+          LocalDate birthDate,
           String phone,
           String gender,
           String address,
@@ -25,7 +26,7 @@ public record UserResponse(
                     user.getLastFirstName(),
                     user.getEmail(),
                     user.getUserName(),
-                    user.getDate(),
+                    user.getBirthDate(),
                     user.getPhone(),
                     user.getGender(),
                     user.getAddress(),

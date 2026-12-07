@@ -59,9 +59,8 @@ public class SecurityConfig {
                               .requestMatchers(HttpMethod.GET, "/api/v1/users").hasRole("ADMIN")
                               .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                               .requestMatchers(HttpMethod.GET, "/api/v1/users/*").permitAll()
-                              // Legacy routes: still served until they move under /api/v1.
-                              .requestMatchers(HttpMethod.GET, "/foods/**", "/exercise/**", "/search/**",
-                                        "/plans/**", "/dayplans/**").permitAll()
+                              // Recipes and exercises are public to read; writing needs a login.
+                              .requestMatchers(HttpMethod.GET, "/api/v1/foods/**", "/api/v1/exercises/**").permitAll()
                               .anyRequest().authenticated())
                     .oauth2ResourceServer(oauth2 -> oauth2
                               .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));

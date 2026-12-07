@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -50,6 +51,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      @ExceptionHandler(ConflictException.class)
      ProblemDetail handleConflict(ConflictException ex) {
           return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+     }
+
+     /** A unique index caught a duplicate that slipped past the service check (e.g. two concurrent sign-ups). */
+     @ExceptionHandler(DuplicateKeyException.class)
+     ProblemDetail handleDuplicateKey(DuplicateKeyException ex) {
+          return problem(HttpStatus.CONFLICT, "Conflict", "A resource with the same unique value already exists");
+     }
+
+     @ExceptionHandler(IllegalArgumentException.class)
+     ProblemDetail handleBadRequest(IllegalArgumentException ex) {
+          return problem(HttpStatus.BAD_REQUEST, "Bad request", ex.getMessage());
+     }
+
+     @ExceptionHandler(ImageUploadException.class)
+     ProblemDetail handleImageUpload(ImageUploadException ex) {
+          log.warn("Image upload failed", ex);
+          return problem(HttpStatus.BAD_GATEWAY, "Image upload failed", ex.getMessage());
      }
 
      @ExceptionHandler(AuthenticationException.class)

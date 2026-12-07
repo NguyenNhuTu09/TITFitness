@@ -1,101 +1,43 @@
 package com.titfitness.plan;
 
+import java.time.Instant;
+import java.time.LocalDate;
+
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
-import java.util.Date;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-
+/** One day of a {@link Plan}: calories in (food) and out (exercise), plus a note. */
 @Document(collection = "dayplans")
+@Getter
+@Setter
+@NoArgsConstructor
 public class DayPlan {
-     
+
      @Id
      private String id;
 
-     private String planID;
+     /** Stored as "planID" to stay compatible with existing documents. */
+     @Indexed
+     @Field("planID")
+     private String planId;
+
      private String dayName;
+     private LocalDate date;
      private String note;
-     private Integer caloIn;
-     private Integer caloOut;
-     private String dayPlanState;
-     private Date createdAt;
-     public Date getCreatedAt() {
-          return createdAt;
-     }
-     public void setCreatedAt(Date createdAt) {
-          this.createdAt = createdAt;
-     }
+     private Integer caloIn = 0;
+     private Integer caloOut = 0;
 
-     private Date updatedAt;
-     public Date getUpdatedAt() {
-          return updatedAt;
-     }
-     public void setUpdatedAt(Date updatedAt) {
-          this.updatedAt = updatedAt;
-     }
-     public DayPlan(){
-          this.createdAt = new Date();
-          this.updatedAt = new Date();
-     }
-     public DayPlan(String planID, String dayName, String note, Integer caloIn, Integer caloOut,
-               String dayPlanState) {
-          this.planID = planID;
-          this.dayName = dayName;
-          this.note = note;
-          this.caloIn = caloIn;
-          this.caloOut = caloOut;
-          this.dayPlanState = dayPlanState;
-     }
+     @CreatedDate
+     private Instant createdAt;
 
-     
-     public String getId() {
-          return id;
-     }
-     public void setId(String id) {
-          this.id = id;
-     }
-     public String getPlanID() {
-          return planID;
-     }
-     public void setPlanID(String planID) {
-          this.planID = planID;
-     }
-     public String getDayName() {
-          return dayName;
-     }
-     public void setDayName(String dayName) {
-          this.dayName = dayName;
-     }
-     public String getNote() {
-          return note;
-     }
-     public void setNote(String note) {
-          this.note = note;
-     }
-     public Integer getCaloIn() {
-          return caloIn;
-     }
-     public void setCaloIn(Integer caloIn) {
-          this.caloIn = caloIn;
-     }
-     public Integer getCaloOut() {
-          return caloOut;
-     }
-     public void setCaloOut(Integer caloOut) {
-          this.caloOut = caloOut;
-     }
-     public String getDayPlanState() {
-          return dayPlanState;
-     }
-     public void setDayPlanState(String dayPlanState) {
-          this.dayPlanState = dayPlanState;
-     }
-     @Override
-     public String toString() {
-          return "DayPlan [id=" + id + ", planID=" + planID + ", dayName=" + dayName + ", note=" + note + ", caloIn="
-                    + caloIn + ", caloOut=" + caloOut + ", dayPlanState=" + dayPlanState + ", createdAt=" + createdAt
-                    + ", updatedAt=" + updatedAt + "]";
-     }
-
-    
+     @LastModifiedDate
+     private Instant updatedAt;
 }

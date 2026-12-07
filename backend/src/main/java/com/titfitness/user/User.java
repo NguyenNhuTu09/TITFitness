@@ -1,6 +1,7 @@
 package com.titfitness.user;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
@@ -31,7 +32,7 @@ public class User {
      private String password;
 
      private String userName;
-     private String date;
+     private LocalDate birthDate;
      private String phone;
      private String gender;
      private String address;

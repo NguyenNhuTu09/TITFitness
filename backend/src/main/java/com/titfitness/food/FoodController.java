@@ -2,85 +2,78 @@ package com.titfitness.food;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-import com.titfitness.food.dto.FoodDTO;
-import com.titfitness.common.web.DataResponse;
-import com.titfitness.user.dto.UserIdDto;
-import com.titfitness.common.exception.ResourceNotFoundException;
+import com.titfitness.common.security.CurrentUser;
+import com.titfitness.food.dto.FoodRequest;
+import com.titfitness.food.dto.FoodResponse;
+import com.titfitness.food.dto.LikeResponse;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/foods")
+@RequestMapping("/api/v1/foods")
+@RequiredArgsConstructor
 public class FoodController {
 
-     @Autowired
-     private FoodService foodService;
+     private final FoodService foodService;
 
-     @Autowired
-     private FoodRepository foodRepository;
-
-     @GetMapping("/")
-     public ResponseEntity<DataResponse> getFoods(){ 
-          return new ResponseEntity<>(new DataResponse("Danh sách món ăn", 
-                                                                 foodService.listFoods().size(), 
-                                                                 foodService.listFoods()), 
-                                                                 HttpStatus.OK);
-     }
-     
-     @GetMapping("/{foodId}")
-     public ResponseEntity<DataResponse> getSingleFood(@PathVariable("foodId") String foodId){
-          try{
-               return new ResponseEntity<>(new DataResponse("Thông tin món ăn", 
-                                                                 foodService.getSingleFood(foodId)), 
-                                                                 HttpStatus.OK);
-          }catch(ResourceNotFoundException e){
-               throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found", e);
-          }
-          
-     }
- 
-     @PostMapping("/")
-     public ResponseEntity<DataResponse> addFoods(@RequestBody FoodDTO foodDTO){
-          return new ResponseEntity<>(new DataResponse("Tạo món ăn thành công", 
-                                                                 foodService.addFood(foodDTO)), HttpStatus.CREATED);
+     @GetMapping
+     public List<FoodResponse> findAll() {
+          return foodService.findAll();
      }
 
-     @DeleteMapping("/{foodId}")
-     public ResponseEntity<DataResponse> deleteFood(@PathVariable("foodId") String foodId){
-          try{
-               foodService.deleteFoodById(foodId);
-               return new ResponseEntity<>(new DataResponse(true, 
-                                                                      "Xóa món ăn thành công"), HttpStatus.OK);
-          }catch(ResourceNotFoundException e){
-               throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found", e);
-          }
+     @GetMapping("/search")
+     public List<FoodResponse> search(@RequestParam @NotBlank @Size(max = 100) String name) {
+          return foodService.search(name);
      }
 
+     @GetMapping("/{id}")
+     public FoodResponse findById(@PathVariable String id) {
+          return foodService.findById(id);
+     }
 
-     @PostMapping("/post/like/{foodId}")
-     public ResponseEntity<DataResponse> postLikeFood(@PathVariable("foodId") String foodId, @RequestBody UserIdDto userIdDto) throws ResourceNotFoundException{
-          Food optionalFood = foodRepository.findFoodById(foodId);
-          List<String> newLikes = optionalFood.getLikes();
-          String userId = userIdDto.getUserId();
-          if(!newLikes.contains(userId)){
-               newLikes.add(userId);
-          }else{
-               newLikes.remove(userId);
-          }
-          optionalFood.setLikes(newLikes);
-          foodRepository.save(optionalFood);
- 
-          return new ResponseEntity<>(new DataResponse(optionalFood.getLikes().size(), optionalFood.getLikes()), HttpStatus.OK);
+     @PostMapping
+     @ResponseStatus(HttpStatus.CREATED)
+     public FoodResponse create(@Valid @RequestBody FoodRequest request, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.create(request, CurrentUser.from(jwt));
+     }
+
+     @PutMapping("/{id}")
+     public FoodResponse update(@PathVariable String id, @Valid @RequestBody FoodRequest request,
+               @AuthenticationPrincipal Jwt jwt) {
+          return foodService.update(id, request, CurrentUser.from(jwt));
+     }
+
+     @DeleteMapping("/{id}")
+     @ResponseStatus(HttpStatus.NO_CONTENT)
+     public void delete(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          foodService.delete(id, CurrentUser.from(jwt));
+     }
+
+     /** Idempotent: liking twice keeps one like. */
+     @PutMapping("/{id}/like")
+     public LikeResponse like(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.setLiked(id, CurrentUser.from(jwt).id(), true);
+     }
+
+     @DeleteMapping("/{id}/like")
+     public LikeResponse unlike(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.setLiked(id, CurrentUser.from(jwt).id(), false);
      }
 }
