@@ -1,54 +1,59 @@
 package com.titfitness.exercise;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.titfitness.exercise.dto.ExerciseDTO;
-import com.titfitness.common.web.DataResponse;
+import com.titfitness.common.security.CurrentUser;
+import com.titfitness.exercise.dto.ExerciseRequest;
+import com.titfitness.exercise.dto.ExerciseResponse;
 
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/exercise")
+@RequestMapping("/api/v1/exercises")
+@RequiredArgsConstructor
 public class ExerciseController {
-     
-     @Autowired
-     private ExerciseService exerciseService;
 
-     @GetMapping("/")
-     public ResponseEntity<DataResponse> getAllExercise(){
-          return new ResponseEntity<>(new DataResponse("Danh sách bài tập", 
-                                                                 exerciseService.listExercises().size(), 
-                                                                 exerciseService.listExercises()), HttpStatus.OK);
+     private final ExerciseService exerciseService;
+
+     @GetMapping
+     public List<ExerciseResponse> findAll() {
+          return exerciseService.findAll();
      }
 
-     // Get single Exercise
-     @GetMapping("/{exerciseId}")
-     public ResponseEntity<DataResponse> getSingleExercise(@PathVariable("exerciseId") String exerciseId){
-          return new ResponseEntity<>(new DataResponse("Successfully", 
-                                                                 exerciseService.getSingleExer(exerciseId)), 
-                                                                      HttpStatus.OK);
+     @GetMapping("/{id}")
+     public ExerciseResponse findById(@PathVariable String id) {
+          return exerciseService.findById(id);
      }
 
-     // Post created new Exercise
-     @PostMapping("/")
-     public ResponseEntity<DataResponse> addExercise(@RequestBody ExerciseDTO exerciseDTO){
-          return new ResponseEntity<>(new DataResponse("Tạo bài tập thành công", 
-                                                                 exerciseService.addExer(exerciseDTO)), HttpStatus.CREATED);
+     @PostMapping
+     @ResponseStatus(HttpStatus.CREATED)
+     public ExerciseResponse create(@Valid @RequestBody ExerciseRequest request, @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.create(request, CurrentUser.from(jwt));
      }
 
-     // Delete Exercise by Id
-     @DeleteMapping("/{exerciseId}")
-     public ResponseEntity<DataResponse> deleteExercise(@PathVariable("exerciseId") String exerciseId){
-          exerciseService.deleteExer(exerciseId);
-          return new ResponseEntity<>(new DataResponse(true, 
-                                                                 "Xóa bài tập thành công"), HttpStatus.OK);
+     @PutMapping("/{id}")
+     public ExerciseResponse update(@PathVariable String id, @Valid @RequestBody ExerciseRequest request,
+               @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.update(id, request, CurrentUser.from(jwt));
+     }
+
+     @DeleteMapping("/{id}")
+     @ResponseStatus(HttpStatus.NO_CONTENT)
+     public void delete(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          exerciseService.delete(id, CurrentUser.from(jwt));
      }
 }

@@ -1,12 +1,13 @@
 package com.titfitness.plan;
 
+import java.util.List;
+
 import org.springframework.data.mongodb.repository.MongoRepository;
-import org.springframework.stereotype.Repository;
 
-
-@Repository
 public interface DayPlanRepository extends MongoRepository<DayPlan, String> {
 
-     DayPlan findDayPlanById(String theId);
+     List<DayPlan> findByPlanIdOrderByDateAsc(String planId);
 
+     /** One indexed delete instead of loading every day plan of every user (the old implementation). */
+     void deleteByPlanId(String planId);
 }

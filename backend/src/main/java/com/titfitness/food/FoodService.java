@@ -1,82 +1,120 @@
 package com.titfitness.food;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.titfitness.food.dto.FoodDTO;
-import com.titfitness.common.exception.DataNotExistException;
+import com.titfitness.common.exception.ResourceNotFoundException;
+import com.titfitness.common.security.CurrentUser;
+import com.titfitness.food.dto.FoodRequest;
+import com.titfitness.food.dto.FoodResponse;
+import com.titfitness.food.dto.LikeResponse;
+import com.titfitness.user.UserService;
+import com.titfitness.user.dto.PublicUserResponse;
 
+import lombok.RequiredArgsConstructor;
 
 @Service
-@Transactional
+@RequiredArgsConstructor
 public class FoodService {
-     
-     @Autowired
-     private FoodRepository foodRepository;
 
-     public FoodService(){
+     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
 
-     }
-     public FoodService(FoodRepository thFoodRepository){
-          foodRepository = thFoodRepository;
-     }
+     private final FoodRepository foodRepository;
+     private final MongoTemplate mongoTemplate;
+     private final UserService userService;
 
-     public static FoodDTO getDTOfromFood(Food food){
-          FoodDTO foodDTO = new FoodDTO(food);
-          return foodDTO;
+     public List<FoodResponse> findAll() {
+          return toResponses(foodRepository.findAll(NEWEST_FIRST));
      }
 
-     public static Food getFoodfromDTO(FoodDTO foodDTO){
-          Food foods = new Food(foodDTO);
-          return foods;
+     public List<FoodResponse> search(String name) {
+          return toResponses(foodRepository.findByNameFoodContainingIgnoreCase(name.trim(), NEWEST_FIRST));
      }
 
-     public List<FoodDTO> listFoods(){
-          List<Food> foods = foodRepository.findAll(); 
-          List<FoodDTO> foodDTOs = new ArrayList<>(); 
-          for(Food food: foods){
-               FoodDTO foodDTO = getDTOfromFood(food);
-               foodDTOs.add(foodDTO);
+     public FoodResponse findById(String id) {
+          return toResponse(getFood(id));
+     }
+
+     public FoodResponse create(FoodRequest request, CurrentUser currentUser) {
+          Food food = new Food();
+          food.setUserId(currentUser.id());
+          apply(request, food);
+          return toResponse(foodRepository.save(food));
+     }
+
+     public FoodResponse update(String id, FoodRequest request, CurrentUser currentUser) {
+          Food food = getFood(id);
+          currentUser.requireOwnerOrAdmin(food.getUserId());
+          apply(request, food);
+          return toResponse(foodRepository.save(food));
+     }
+
+     public void delete(String id, CurrentUser currentUser) {
+          Food food = getFood(id);
+          currentUser.requireOwnerOrAdmin(food.getUserId());
+          foodRepository.delete(food);
+     }
+
+     /**
+      * Like / unlike in a single atomic update ($addToSet / $pull). The old version loaded the
+      * document, changed the list in Java and saved it back, so two users liking at the same time
+      * could overwrite each other's like.
+      */
+     public LikeResponse setLiked(String foodId, String userId, boolean liked) {
+          Update update = liked ? new Update().addToSet("likes", userId) : new Update().pull("likes", userId);
+          Food food = mongoTemplate.findAndModify(
+                    Query.query(Criteria.where("_id").is(foodId)),
+                    update,
+                    FindAndModifyOptions.options().returnNew(true),
+                    Food.class);
+          if (food == null) {
+               throw new ResourceNotFoundException("Food " + foodId + " not found");
           }
-          return foodDTOs;
+          return new LikeResponse(food.likeCount(), liked);
      }
 
-     public Food addFood(FoodDTO foodDTO){
-          Food foods = getFoodfromDTO(foodDTO);
-          foodRepository.save(foods);
-          return foods;
+     private Food getFood(String id) {
+          return foodRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Food " + id + " not found"));
      }
 
-     public Food getSingleFood(String theId) throws DataNotExistException{
-          Food optionalFood = foodRepository.findFoodById(theId);
-          if(optionalFood == null){
-               throw new DataNotExistException("Món ăn không tồn tại");
-          }
-          return optionalFood;
+     private FoodResponse toResponse(Food food) {
+          return toResponses(List.of(food)).getFirst();
      }
 
-     public void deleteFoodById(String theId) throws DataNotExistException{
-          Optional<Food> optionalFood = foodRepository.findById(theId);
-          if(!optionalFood.isPresent()){
-               throw new DataNotExistException("Món ăn không tồn tại");
-          }
-          foodRepository.deleteById(theId);
+     private List<FoodResponse> toResponses(List<Food> foods) {
+          Map<String, PublicUserResponse> authors = userService.publicProfiles(
+                    foods.stream().map(Food::getUserId).toList());
+          return foods.stream()
+                    .map(food -> FoodResponse.from(food, authors.get(food.getUserId())))
+                    .toList();
      }
 
-     // public void listFoodByRole(Role role){
-     //      List<Food> foods = foodRepository.findAll();
-     //      List<FoodDTO> foodSearch = new ArrayList<>(); 
-     //      for(Food food: foods){
-     //           FoodDTO foodDTO = getDTOfromFood(food);
-     //           foodDTOs.add(foodDTO);
-     //      }
-     // }
-     
-
-
+     private static void apply(FoodRequest request, Food food) {
+          food.setNameFood(request.nameFood());
+          food.setTypeFood(request.typeFood());
+          food.setImageFood(request.imageFood());
+          food.setSupport(request.support());
+          food.setRation(request.ration());
+          food.setCalo(request.calo());
+          food.setMainMaterial(request.mainMaterial());
+          food.setAuxiliaryMaterials(request.auxiliaryMaterials());
+          food.setAdditives(request.additives());
+          food.setCookingMethod(request.cookingMethod());
+          food.setDescFood(request.descFood());
+          food.setCountry(request.country());
+          food.setPreparationMethods(request.preparationMethods() == null
+                    ? List.of()
+                    : request.preparationMethods().stream()
+                              .map(step -> new Food.PreparationMethod(step.imageCook(), step.descCook()))
+                              .toList());
+     }
 }

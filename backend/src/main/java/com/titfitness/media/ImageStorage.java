@@ -1,9 +1,12 @@
 package com.titfitness.media;
 
-import java.util.Map;
-
 import org.springframework.web.multipart.MultipartFile;
 
+/** Abstraction over the image host, so it can be swapped or mocked in tests. */
 public interface ImageStorage {
-     public Map upload(MultipartFile file);
+
+     StoredImage upload(MultipartFile file);
+
+     record StoredImage(String url, String publicId) {
+     }
 }
