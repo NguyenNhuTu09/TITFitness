@@ -5,7 +5,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.titfitness.common.exception.DataNotExistException;
+import com.titfitness.common.exception.ResourceNotFoundException;
 import java.util.Optional;
 import java.util.List;
 import java.util.ArrayList;
@@ -55,7 +55,7 @@ public class ExerciseService {
      public Exercise getSingleExer(String theId) throws DataAccessException{
           Optional<Exercise> optionalExercise = exerciseRepository.findById(theId);
           if(!optionalExercise.isPresent()){
-               throw new DataNotExistException("Bài tập không tồn tại");
+               throw new ResourceNotFoundException("Bài tập không tồn tại");
           }
           return optionalExercise.get();
      }
@@ -63,7 +63,7 @@ public class ExerciseService {
      public void deleteExer(String theId) throws DataAccessException{
           Optional<Exercise> optionalExercise = exerciseRepository.findById(theId);
           if(!optionalExercise.isPresent()){
-               throw new DataNotExistException("Bài tập không tồn tại");
+               throw new ResourceNotFoundException("Bài tập không tồn tại");
           }
           exerciseRepository.deleteById(theId);
      }

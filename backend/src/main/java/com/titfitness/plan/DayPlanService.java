@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.titfitness.common.exception.DataNotExistException;
+import com.titfitness.common.exception.ResourceNotFoundException;
 
 import java.util.List;
 
@@ -24,10 +24,10 @@ public class DayPlanService {
           dayPlanRepository.deleteById(theId);
      }
 
-     public DayPlan getSingleDayPlan(String theId) throws DataNotExistException{
+     public DayPlan getSingleDayPlan(String theId) throws ResourceNotFoundException{
           DayPlan dayPlanSearch = dayPlanRepository.findDayPlanById(theId);
           if(dayPlanSearch == null){
-               throw new DataNotExistException("Ngày kế hoạch không tồn tại");
+               throw new ResourceNotFoundException("Ngày kế hoạch không tồn tại");
           }
           return dayPlanSearch;
      }

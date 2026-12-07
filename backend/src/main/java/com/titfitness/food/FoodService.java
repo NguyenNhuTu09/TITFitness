@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.titfitness.food.dto.FoodDTO;
-import com.titfitness.common.exception.DataNotExistException;
+import com.titfitness.common.exception.ResourceNotFoundException;
 
 
 @Service
@@ -52,18 +52,18 @@ public class FoodService {
           return foods;
      }
 
-     public Food getSingleFood(String theId) throws DataNotExistException{
+     public Food getSingleFood(String theId) throws ResourceNotFoundException{
           Food optionalFood = foodRepository.findFoodById(theId);
           if(optionalFood == null){
-               throw new DataNotExistException("Món ăn không tồn tại");
+               throw new ResourceNotFoundException("Món ăn không tồn tại");
           }
           return optionalFood;
      }
 
-     public void deleteFoodById(String theId) throws DataNotExistException{
+     public void deleteFoodById(String theId) throws ResourceNotFoundException{
           Optional<Food> optionalFood = foodRepository.findById(theId);
           if(!optionalFood.isPresent()){
-               throw new DataNotExistException("Món ăn không tồn tại");
+               throw new ResourceNotFoundException("Món ăn không tồn tại");
           }
           foodRepository.deleteById(theId);
      }
@@ -79,4 +79,4 @@ public class FoodService {
      
 
 
-}
+}

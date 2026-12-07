@@ -1,0 +1,36 @@
+package com.titfitness.user.dto;
+
+import java.time.Instant;
+
+import com.titfitness.user.Role;
+import com.titfitness.user.User;
+
+/** Full profile, only returned to the user themselves (or an admin). Never contains the password hash. */
+public record UserResponse(
+          String id,
+          String lastFirstName,
+          String email,
+          String userName,
+          String date,
+          String phone,
+          String gender,
+          String address,
+          String avatar,
+          Role role,
+          Instant createdAt) {
+
+     public static UserResponse from(User user) {
+          return new UserResponse(
+                    user.getId(),
+                    user.getLastFirstName(),
+                    user.getEmail(),
+                    user.getUserName(),
+                    user.getDate(),
+                    user.getPhone(),
+                    user.getGender(),
+                    user.getAddress(),
+                    user.getAvatar(),
+                    user.getRole(),
+                    user.getCreatedAt());
+     }
+}

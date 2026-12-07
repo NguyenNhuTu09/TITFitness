@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.titfitness.common.exception.DataNotExistException;
+import com.titfitness.common.exception.ResourceNotFoundException;
 
 @Service
 @Transactional
@@ -49,10 +49,10 @@ public class PlanService {
           return plan;
      }
 
-     public void deletePlan(String planId) throws DataNotExistException{
+     public void deletePlan(String planId) throws ResourceNotFoundException{
           Optional<Plan> planSearch = planRepository.findById(planId);
           if(!planSearch.isPresent()){
-               throw new DataNotExistException("Kế hoạch không tồn tại");
+               throw new ResourceNotFoundException("Kế hoạch không tồn tại");
           }
           List<DayPlan> listDayPlan = dayPlanRepository.findAll();
           for(DayPlan dayPlan: listDayPlan){
@@ -64,10 +64,10 @@ public class PlanService {
           planRepository.deleteById(planId);
      }
 
-     public Plan getSinglePlan(String planId) throws DataNotExistException{
+     public Plan getSinglePlan(String planId) throws ResourceNotFoundException{
           Plan planSearch = planRepository.findPlanById(planId);
           if(planSearch == null){
-               throw new DataNotExistException("Kế hoạch không tồn tại");
+               throw new ResourceNotFoundException("Kế hoạch không tồn tại");
           }
           return planSearch;
           

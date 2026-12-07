@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.titfitness.food.dto.FoodDTO;
 import com.titfitness.common.web.DataResponse;
 import com.titfitness.user.dto.UserIdDto;
-import com.titfitness.common.exception.DataNotExistException;
+import com.titfitness.common.exception.ResourceNotFoundException;
 
 
 @RestController
@@ -44,7 +44,7 @@ public class FoodController {
                return new ResponseEntity<>(new DataResponse("Thông tin món ăn", 
                                                                  foodService.getSingleFood(foodId)), 
                                                                  HttpStatus.OK);
-          }catch(DataNotExistException e){
+          }catch(ResourceNotFoundException e){
                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found", e);
           }
           
@@ -62,14 +62,14 @@ public class FoodController {
                foodService.deleteFoodById(foodId);
                return new ResponseEntity<>(new DataResponse(true, 
                                                                       "Xóa món ăn thành công"), HttpStatus.OK);
-          }catch(DataNotExistException e){
+          }catch(ResourceNotFoundException e){
                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found", e);
           }
      }
 
 
      @PostMapping("/post/like/{foodId}")
-     public ResponseEntity<DataResponse> postLikeFood(@PathVariable("foodId") String foodId, @RequestBody UserIdDto userIdDto) throws DataNotExistException{
+     public ResponseEntity<DataResponse> postLikeFood(@PathVariable("foodId") String foodId, @RequestBody UserIdDto userIdDto) throws ResourceNotFoundException{
           Food optionalFood = foodRepository.findFoodById(foodId);
           List<String> newLikes = optionalFood.getLikes();
           String userId = userIdDto.getUserId();

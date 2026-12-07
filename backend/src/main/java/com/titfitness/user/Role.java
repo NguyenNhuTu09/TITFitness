@@ -1,11 +1,17 @@
 package com.titfitness.user;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
+import java.util.Locale;
 
-@JsonFormat(shape = JsonFormat.Shape.STRING)
+/**
+ * Stored in MongoDB by name ("User", "Manager", "Admin"), so existing documents keep working.
+ * In tokens and Spring Security the upper-case form is used (ROLE_ADMIN, ...).
+ */
 public enum Role {
-    User,
-    Manager,
-    Admin
-}
+     User,
+     Manager,
+     Admin;
 
+     public String authority() {
+          return name().toUpperCase(Locale.ROOT);
+     }
+}
