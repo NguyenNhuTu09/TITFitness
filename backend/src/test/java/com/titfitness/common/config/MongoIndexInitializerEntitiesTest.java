@@ -1,5 +1,6 @@
 package com.titfitness.common.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -9,15 +10,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.titfitness.auth.RefreshToken;
-import com.titfitness.exercise.Exercise;
-import com.titfitness.food.Food;
-import com.titfitness.plan.DayPlan;
-import com.titfitness.plan.Plan;
-import com.titfitness.user.User;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import com.mongodb.client.MongoCollection;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -32,16 +27,10 @@ class MongoIndexInitializerEntitiesTest {
      private final IndexOperations otherIndexes = mock(IndexOperations.class);
 
      private MongoIndexInitializer initializer(List<Document> existingUserIndexes) {
-          MongoMappingContext context = new MongoMappingContext();
-          context.setInitialEntitySet(Set.of(User.class, Food.class, Exercise.class, Plan.class, DayPlan.class,
-                    RefreshToken.class));
-          context.setSimpleTypeHolder(new MongoConfig().mongoCustomConversions().getSimpleTypeHolder());
-          context.afterPropertiesSet();
+          MongoMappingContext context = TestMappingContexts.appEntities();
 
-          when(mongoTemplate.getCollection(anyString()).listIndexes().into(any()))
-                    .thenAnswer(call -> new ArrayList<>());
-          when(mongoTemplate.getCollection("users").listIndexes().into(any()))
-                    .thenReturn(new ArrayList<>(existingUserIndexes));
+          when(mongoTemplate.getCollection(anyString())).thenAnswer(call -> collectionWithIndexes(
+                    "users".equals(call.getArgument(0)) ? existingUserIndexes : List.of()));
           when(mongoTemplate.indexOps(anyString())).thenReturn(otherIndexes);
           when(mongoTemplate.indexOps("users")).thenReturn(usersIndexes);
           return new MongoIndexInitializer(mongoTemplate, context);
@@ -76,5 +65,35 @@ class MongoIndexInitializerEntitiesTest {
 
           verify(usersIndexes).dropIndex("email_1");
           verify(usersIndexes).createIndex(any());
+     }
+
+     @Test
+     void startupKeepsUndeclaredIndexesButSeedDropsThem() {
+          List<Document> userIndexes = List.of(
+                    new Document("key", new Document("_id", 1)).append("name", "_id_"),
+                    new Document("key", new Document("email", 1)).append("name", "email_1").append("unique", true),
+                    new Document("key", new Document("userName", 1)).append("name", "userName_1").append("unique", true));
+          MongoIndexInitializer initializer = initializer(userIndexes);
+
+          initializer.afterSingletonsInstantiated();
+          verify(usersIndexes, never()).dropIndex(anyString());
+
+          assertThat(initializer.dropUndeclaredIndexes("users")).containsExactly("userName_1");
+          verify(usersIndexes).dropIndex("userName_1");
+          verify(usersIndexes, never()).dropIndex("email_1");
+          verify(usersIndexes, never()).dropIndex("_id_");
+     }
+
+     @Test
+     void declaresIndexesForEveryCollection() {
+          assertThat(initializer(List.of()).declaredIndexes())
+                    .containsOnlyKeys("users", "foods", "exercises", "plans", "dayplans", "refresh_tokens");
+     }
+
+     @SuppressWarnings("unchecked")
+     static MongoCollection<Document> collectionWithIndexes(List<Document> indexes) {
+          MongoCollection<Document> collection = mock(MongoCollection.class, RETURNS_DEEP_STUBS);
+          when(collection.listIndexes().into(any())).thenAnswer(call -> new ArrayList<>(indexes));
+          return collection;
      }
 }

@@ -37,6 +37,9 @@ class SeedRunner implements ApplicationRunner {
           log.warn("Wiping database '{}' and loading demo data...", seeder.databaseName());
           DemoDataSeeder.Result result = seeder.reseed(properties.demoPassword());
           log.info("Deleted: {}", result.deleted());
+          if (!result.droppedIndexes().isEmpty()) {
+               log.info("Dropped old indexes: {}", result.droppedIndexes());
+          }
           log.info("Inserted: {}", result.inserted());
           log.info("Demo accounts (password '{}'): {}", properties.demoPassword(), result.demoEmails());
 
