@@ -94,12 +94,16 @@ version of the app (such as `email_1`) are reused instead of failing startup wit
 different options (e.g. not unique) is dropped and created again; documents are never touched.
 If a unique index cannot be created because of duplicate data, startup stops with a message naming the
 collection: fix the data (see `scripts/migrations`) or reset it with the demo data command below.
+Indexes that the current model does not declare at all (e.g. an old unique `planName_1` on `plans`) are left
+alone at startup but logged as a warning when they are unique; the demo data command below drops them.
 
 ### Demo data (wipe and reseed)
 
 The `seed` profile is a one-off command that **deletes every document** in the app's collections
 (`users`, `foods`, `exercises`, `plans`, `dayplans`, `refresh_tokens`) of the database set in
-`backend/.env`, then loads fresh demo data and exits. Indexes are kept. It never runs on a normal start,
+`backend/.env`, then loads fresh demo data and exits. Indexes the app declares are kept; leftover indexes from
+the old app that it does not declare (such as a unique `planName_1`) are dropped, since they can reject the
+demo data. It never runs on a normal start,
 and it refuses to run unless you also pass `app.seed.confirm-wipe=true`.
 
 What it creates:

@@ -2,6 +2,7 @@ package com.titfitness.seed;
 
 import com.titfitness.auth.PasswordService;
 import com.titfitness.auth.RefreshToken;
+import com.titfitness.common.config.MongoIndexInitializer;
 import com.titfitness.exercise.Exercise;
 import com.titfitness.food.Food;
 import com.titfitness.plan.DayPlan;
@@ -9,12 +10,14 @@ import com.titfitness.plan.Plan;
 import com.titfitness.user.User;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.mapping.MongoMappingContext;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
@@ -22,7 +25,8 @@ import org.springframework.stereotype.Service;
  * Deletes every document of the app's collections and inserts a fresh {@link DemoDataFactory} data set.
  *
  * <p>Documents are removed one collection at a time with {@code deleteMany}, not by dropping the
- * collections, so the indexes (unique email, TTL on refresh tokens, ...) stay in place.
+ * collections, so the declared indexes (unique email, TTL on refresh tokens, ...) stay in place.
+ * Indexes the current model does not declare (leftovers of the old app) are dropped.
  */
 @Service
 @Profile("seed")
@@ -35,6 +39,7 @@ class DemoDataSeeder {
 
      private final MongoTemplate mongoTemplate;
      private final PasswordService passwordService;
+     private final MongoMappingContext mappingContext;
      private final Clock clock = Clock.systemDefaultZone();
 
      String databaseName() {
@@ -43,9 +48,13 @@ class DemoDataSeeder {
 
      Result reseed(String demoPassword) {
           Map<String, Long> deleted = new LinkedHashMap<>();
+          MongoIndexInitializer indexes = new MongoIndexInitializer(mongoTemplate, mappingContext);
+          List<String> droppedIndexes = new ArrayList<>();
           for (Class<?> type : WIPED_TYPES) {
-               long count = mongoTemplate.remove(new Query(), type).getDeletedCount();
-               deleted.put(mongoTemplate.getCollectionName(type), count);
+               String collection = mongoTemplate.getCollectionName(type);
+               deleted.put(collection, mongoTemplate.remove(new Query(), type).getDeletedCount());
+               // Leftover indexes of the old app (e.g. a unique planName_1) would reject the demo data.
+               indexes.dropUndeclaredIndexes(collection).forEach(name -> droppedIndexes.add(collection + "." + name));
           }
 
           DemoDataFactory.DemoData data = new DemoDataFactory(passwordService.hash(demoPassword), LocalDate.now(clock))
@@ -59,7 +68,7 @@ class DemoDataSeeder {
           insert(inserted, data.dayPlans(), DayPlan.class);
 
           List<String> emails = data.users().stream().map(User::getEmail).toList();
-          return new Result(deleted, inserted, emails);
+          return new Result(deleted, droppedIndexes, inserted, emails);
      }
 
      private <T> void insert(Map<String, Integer> inserted, List<T> documents, Class<T> type) {
@@ -67,6 +76,6 @@ class DemoDataSeeder {
           inserted.put(mongoTemplate.getCollectionName(type), documents.size());
      }
 
-     record Result(Map<String, Long> deleted, Map<String, Integer> inserted, List<String> demoEmails) {
+     record Result(Map<String, Long> deleted, List<String> droppedIndexes, Map<String, Integer> inserted, List<String> demoEmails) {
      }
 }

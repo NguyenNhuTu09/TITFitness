@@ -1,10 +1,10 @@
 package com.titfitness.common.config;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -36,20 +36,80 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "app.mongodb.ensure-indexes", havingValue = "true", matchIfMissing = true)
-@RequiredArgsConstructor
 public class MongoIndexInitializer implements SmartInitializingSingleton {
 
      private final MongoTemplate mongoTemplate;
      private final MongoMappingContext mappingContext;
 
+     public MongoIndexInitializer(MongoTemplate mongoTemplate, MongoMappingContext mappingContext) {
+          this.mongoTemplate = mongoTemplate;
+          this.mappingContext = mappingContext;
+     }
+
      @Override
      public void afterSingletonsInstantiated() {
+          declaredIndexes().forEach((collection, indexes) -> {
+               indexes.forEach(index -> ensureIndex(collection, index));
+               warnAboutUndeclaredUniqueIndexes(collection, indexes);
+          });
+     }
+
+     /** The indexes declared by the entity classes, by collection (a collection without any is listed too). */
+     public Map<String, List<IndexDefinition>> declaredIndexes() {
           MongoPersistentEntityIndexResolver resolver = new MongoPersistentEntityIndexResolver(mappingContext);
+          Map<String, List<IndexDefinition>> byCollection = new LinkedHashMap<>();
           for (MongoPersistentEntity<?> entity : documentEntities()) {
+               List<IndexDefinition> indexes = byCollection.computeIfAbsent(entity.getCollection(), c -> new ArrayList<>());
                for (IndexDefinitionHolder index : resolver.resolveIndexForEntity(entity)) {
-                    ensureIndex(index.getCollection(), index);
+                    indexes.add(index);
                }
           }
+          return byCollection;
+     }
+
+     /**
+      * Drops every index of the collection that no entity declares (except {@code _id_}), e.g. a unique
+      * {@code planName_1} left by the old app. Used by the demo data seeder, which wipes the data anyway.
+      * Normal startup only warns about such indexes, because they may have been added on purpose.
+      *
+      * @return the names of the dropped indexes
+      */
+     public List<String> dropUndeclaredIndexes(String collection) {
+          List<IndexDefinition> declared = declaredIndexes().getOrDefault(collection, List.of());
+          List<String> dropped = undeclared(existingIndexes(collection), declared).stream()
+                    .map(index -> index.getString("name"))
+                    .toList();
+          dropped.forEach(name -> {
+               log.warn("Dropping index '{}' on {}: not declared by the current model", name, collection);
+               mongoTemplate.indexOps(collection).dropIndex(name);
+          });
+          return dropped;
+     }
+
+     private void warnAboutUndeclaredUniqueIndexes(String collection, List<IndexDefinition> declared) {
+          for (Document index : undeclared(existingIndexes(collection), declared)) {
+               if (flag(index, "unique")) {
+                    log.warn("Unique index '{}' {} on {} is not declared by the current model and may reject valid "
+                              + "writes. Drop it in MongoDB Compass if it is a leftover, or reset the data with the "
+                              + "'seed' profile, which drops such indexes.", index.getString("name"),
+                              index.get("key"), collection);
+               }
+          }
+     }
+
+     /** Existing indexes whose keys match none of the declared ones; {@code _id_} is never included. */
+     static List<Document> undeclared(List<Document> existingIndexes, List<IndexDefinition> declared) {
+          return existingIndexes.stream()
+                    .filter(index -> !"_id_".equals(index.getString("name")))
+                    .filter(index -> {
+                         Document keys = index.get("key", Document.class);
+                         return keys == null || declared.stream().noneMatch(d -> sameKeys(d.getIndexKeys(), keys));
+                    })
+                    .toList();
+     }
+
+     private List<Document> existingIndexes(String collection) {
+          return mongoTemplate.getCollection(collection).listIndexes().into(new ArrayList<>());
      }
 
      private List<MongoPersistentEntity<?>> documentEntities() {
@@ -63,8 +123,7 @@ public class MongoIndexInitializer implements SmartInitializingSingleton {
      }
 
      void ensureIndex(String collection, IndexDefinition wanted) {
-          List<Document> existing = mongoTemplate.getCollection(collection).listIndexes().into(new ArrayList<>());
-          Plan plan = plan(wanted, existing);
+          Plan plan = plan(wanted, existingIndexes(collection));
           switch (plan.action()) {
                case KEEP -> log.debug("Index {} on {} already exists as '{}'", wanted.getIndexKeys(), collection,
                          plan.existingName());
