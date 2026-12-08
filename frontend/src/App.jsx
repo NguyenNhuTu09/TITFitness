@@ -1,55 +1,50 @@
-import React from 'react'
+import { Suspense, lazy } from 'react'
 import './App.css'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
-import Navbar from './Components/Common/Navbar/Navbar';
-import Login from './Pages/Login/Login';
-import Register from './Pages/Register/Register';
-import CreateFood from './Components/CreateFood/CreateFood';
-import Home from './Pages/Home/Home';
-import User from './Pages/User/User';
-import Discover from './Components/Discover/Discover';
-import DetailFood from './Components/DetailFood/DetailFood';
-import Menu from './Pages/Menu/Menu';
-import SearchUser from './Components/SearchUser/SearchUser';
-import CreatePlan from './Components/CreatePlan/CreatePlan';
-import CreatePlanTwo from './Components/CreatePlanTwo/CreatePlanTwo';
+import Navbar from './Components/Common/Navbar/Navbar'
+import ProtectedRoute from './Components/Common/ProtectedRoute'
+import Loading from './Components/Common/Loading'
+import Login from './Pages/Login/Login'
+import Register from './Pages/Register/Register'
+const CreateFood = lazy(() => import('./Components/CreateFood/CreateFood'))
+const Home = lazy(() => import('./Pages/Home/Home'))
+const User = lazy(() => import('./Pages/User/User'))
+const Discover = lazy(() => import('./Components/Discover/Discover'))
+const DetailFood = lazy(() => import('./Components/DetailFood/DetailFood'))
+const Menu = lazy(() => import('./Pages/Menu/Menu'))
+const SearchUser = lazy(() => import('./Components/SearchUser/SearchUser'))
+const CreatePlan = lazy(() => import('./Components/CreatePlan/CreatePlan'))
+const CreatePlanTwo = lazy(() => import('./Components/CreatePlanTwo/CreatePlanTwo'))
 
-const App = () => {
-  return(
-    <div className='App'>
-      <BrowserRouter>
-        <Routes>
-            
-            <Route index element={<Login/>}/>
-            <Route path='register' element={<Register/>}/>
-            <Route path='login' element={<Login/>}/>
+const App = () => (
+  <div className='App'>
+    <BrowserRouter>
+      <Suspense fallback={<Loading />}>
+      <Routes>
+        <Route index element={<Navigate to='/app/home' replace />} />
+        <Route path='register' element={<Register />} />
+        <Route path='login' element={<Login />} />
 
-            <Route path='app' element={<Navbar/>}>
-              <Route path='discover' element={<Discover/>}/>
-              <Route path='home' element={<Home/>}/>
-              <Route path="user/:id" element={<User/>}/>
-              <Route path='createfood' element={<CreateFood/>}/>
-              <Route path='user/createfood' element={<CreateFood/>}/>
-              <Route path='detailplan/detailfood' element={<DetailFood/>}/>
-
-              {/* <Route path='user/:id/plan' element={<Plan/>}/> */}
-              {/* <Route path='user/:id/plan/:id' element={<Plan/>}/> */}
-
-              <Route path='user/plan' element={<CreatePlan/>}/>
-              <Route path='user/plan/create/:id' element={<CreatePlanTwo/>}/>
-
-
-              <Route path='menu' element={<Menu/>}/>
-              <Route path='menu/:id' element={<DetailFood/>}/>
-              <Route path='users/:id' element={<SearchUser/>}/>
-
+        <Route element={<ProtectedRoute />}>
+          <Route path='app' element={<Navbar />}>
+            <Route index element={<Navigate to='home' replace />} />
+            <Route path='home' element={<Home />} />
+            <Route path='discover' element={<Discover />} />
+            <Route path='menu' element={<Menu />} />
+            <Route path='menu/:id' element={<DetailFood />} />
+            <Route path='user/:id' element={<User />} />
+            <Route path='user/createfood' element={<CreateFood />} />
+            <Route path='user/plan' element={<CreatePlan />} />
+            <Route path='user/plan/create/:id' element={<CreatePlanTwo />} />
+            <Route path='users/:id' element={<SearchUser />} />
           </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
-  )
-}
+        </Route>
+
+        <Route path='*' element={<Navigate to='/app/home' replace />} />
+      </Routes>
+      </Suspense>
+    </BrowserRouter>
+  </div>
+)
 export default App
-
-

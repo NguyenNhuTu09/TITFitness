@@ -1,94 +1,69 @@
-import {createContext, useEffect, useReducer} from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { setSessionExpiredHandler } from '../api/client'
+import { authApi, userApi } from '../api/endpoints'
+import { tokenStorage } from '../api/tokenStorage'
+import { AuthContext } from './useAuth'
 
+/**
+ * Shares the logged-in user with every component.
+ * Only the tokens are persisted; the profile is always reloaded from GET /users/me,
+ * so it can never go stale or disagree with the server.
+ */
+export const AuthContextProvider = ({ children }) => {
+  const [user, setUser] = useState(null)
+  // true while we check a token saved by an earlier visit
+  const [loading, setLoading] = useState(() => Boolean(tokenStorage.getRefreshToken()))
 
-const initial_state = {
-     user: localStorage.getItem("User") !== undefined ? JSON.parse(localStorage.getItem("User")) : null,
-     loading: false,
-     error: null
-}
+  const loadUser = useCallback(async () => {
+    const me = await userApi.me()
+    setUser(me)
+    return me
+  }, [])
 
-export const AuthContext = createContext(initial_state)
-// tạo một AuthContext chứa dữ liệu mà bạn muốn chia sẻ
-// phương thức createContext trả về 2 đối tượng là Provider và Consumer
+  useEffect(() => {
+    setSessionExpiredHandler(() => setUser(null))
+    if (!tokenStorage.getRefreshToken()) return
+    userApi
+      .me()
+      .then(setUser)
+      .catch(() => {
+        tokenStorage.clear()
+        setUser(null)
+      })
+      .finally(() => setLoading(false))
+  }, [])
 
-// Context:là một cơ chế cho phép bạn chia sẻ dữ liệu giữa các component mà không cần truyền props qua nhiều cấp độ
-// useContext: là một hook giúp bạn sử dụng giá trị từ một context bất kỳ component con nào mà không cần truyền props qua nhiều cấp độ
+  const login = useCallback(
+    async (credentials) => {
+      tokenStorage.save(await authApi.login(credentials))
+      return loadUser()
+    },
+    [loadUser],
+  )
 
+  /** Registration also returns tokens, so the new user is logged in right away. */
+  const register = useCallback(
+    async (body) => {
+      tokenStorage.save(await authApi.register(body))
+      return loadUser()
+    },
+    [loadUser],
+  )
 
-const AuthReducer = (state, action) => {
-     switch(action.type){
-          case 'LOGIN_START':return{
-               user: null,
-               loading: true,
-               error: null,
-          };
+  const logout = useCallback(async () => {
+    const refreshToken = tokenStorage.getRefreshToken()
+    tokenStorage.clear()
+    setUser(null)
+    if (refreshToken) {
+      // Revokes the refresh token on the server; the user is logged out locally either way.
+      await authApi.logout(refreshToken).catch(() => {})
+    }
+  }, [])
 
-          case 'LOGIN_SUCCESS':return{
-               user: action.payload,
-               loading: false,
-               error: null,
-          }
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, reloadUser: loadUser }),
+    [user, loading, login, register, logout, loadUser],
+  )
 
-          case 'LOGIN_FAILURE':return{
-               user: null,
-               loading: false,
-               error: action.payload,
-          }
-
-          case 'REGISTER_SUCCESS':return{
-               user: null,
-               loading: false,
-               error: null,
-          }
-
-          case 'LOGOUT':return{
-               user: null,
-               loading: false,
-               error: null,
-          }
-
-          case 'CREATE_FOOD_SUCCESS':return {
-               ...state,
-               user: {
-                    ...state.user,
-                    // foods: [...state.user.foods, action.payload.food],
-               },
-               loading: false,
-               error: null,
-          };
-
-
-          case 'CREATE_PLAN_SUCCESS':return {
-               ...state,
-               user: {
-                    ...state.user,
-                    // plans: [...state.user.plans, action.payload.plan],
-               },
-               loading: false,
-               error: null,
-          };
-
-
-
-          default:
-          return state
-     }
-}
-
-export const AuthContextProvider = ({children}) => {
-     const [state, dispatch] = useReducer(AuthReducer, initial_state)
-     
-
-     useEffect(() => {
-          localStorage.setItem('user', JSON.stringify(state.user))
-     }, [state.user])
-
-     return <AuthContext.Provider value={{ // value này là giá trị mà bạn muốn chia sẻ 
-          user: state.user,
-          loading: state.loading,
-          error: state.error,
-          dispatch,
-     }}>
-          {children}
-     </AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

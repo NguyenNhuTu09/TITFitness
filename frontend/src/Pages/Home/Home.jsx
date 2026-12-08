@@ -1,167 +1,64 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import './home.css'
-
-import { NavLink, Link } from 'react-router-dom'
-import {AiFillStar} from 'react-icons/ai'
-
-
-import SaladBoTrung from '../../assets/Food/Salad-bo-trung.jpg'
-import SaladRauMam from '../../assets/Food/Salad-rau-thit-bo.jpg'
-import Suachua from '../../assets/Food/Sua-chua-trai-cay.jpg';
-
-import jogging from '../../assets/Exercise/Chay bo.jpg'
-import gapbung from '../../assets/Exercise/Gap bung.jpg'
-import xadon from '../../assets/Exercise/Xa don.jpg'
-
-
-import userImg from '../../assets/userplan.jpg'
-import tuimg from '../../assets/tuimg.jpg'
-
-import arrow from '../../assets/Arrow.png'
-
-import {IoIosCreate} from 'react-icons/io'
-import {GrPlan} from 'react-icons/gr'
-import {MdPendingActions} from 'react-icons/md';
-import {GiSettingsKnobs} from 'react-icons/gi'
-
-
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-
-import logo from '../../assets/LogoTHF.png'
-import video from '../../assets/ronaldo-2.mp4'
-
-import imageronaldo from '../../assets/title-ronaldo.jpg'
-import image1 from '../../assets/title-image-1.jpg'
-import image2 from '../../assets/title-image-2.jpeg'
-
-import logoTHF from '../../assets/LogoTHF.png'
-import logo1 from '../../assets/logo-1.png'
-import logo2 from '../../assets/logo-2.png'
-import logo3 from '../../assets/logo-3.png'
-import logo4 from '../../assets/logo-4.png'
-
-import image3 from '../../assets/IMG_13755-cropped.jpg'
-
-import testfood from '../../assets/test-food.jfif'
-
-
-
-const OptionsDetailFood = [
-  {
-    id: 1,
-    imageFoodDetail: <img src={SaladBoTrung}/>,
-    type: 'Protein',
-    star: '4.5',
-    icon: <AiFillStar/>,
-    nameFoodDetail: 'Salad Bơ Trứng',
-    gam: '400g',
-    calories: '700 Calo',
-    description: '....',
-    teps: 'Bước 1'
-  },
-  {
-    id: 2,
-    imageFoodDetail: <img src={SaladRauMam}/>,
-    type: 'Protein',
-    star: '5.0',
-    icon: <AiFillStar/>,
-    nameFoodDetail: 'Salas rau mầm thịt bò',
-    gam: '300g',
-    calories: '650 Calo',
-    description: '....',
-    teps: 'Bước 1'
-  },
-  {
-    id: 3,
-    imageFoodDetail: <img src={Suachua}/>,
-    type: 'Men',
-    star: '5.0',
-    icon: <AiFillStar/>,
-    nameFoodDetail: 'Sữa chua',
-    gam: '250g',
-    calories: '150 Calo',
-    description: '....',
-    teps: 'Bước 1'
-  },
-]
-
-
-const OptionsExercise = [
-  {
-    id: 1,
-    imageExercise: <img src={jogging}/>,
-    type: 'Thể dục nhẹ',
-    star: '5.0',
-    icon: <AiFillStar/>,
-    nameExercise: "Chạy bộ",
-    minutes: '45m',
-    calories: '600 Calo',
-    description: '....',
-    teps: 'Bước 1'
-  },
-  {
-    id: 2,
-    imageExercise: <img src={gapbung}/>,
-    type: 'Thể dục nhẹ',
-    star: '4.7',
-    icon: <AiFillStar/>,
-    nameExercise: "Gập bụng",
-    minutes: '45m',
-    calories: '650 Calo',
-    description: '....',
-    teps: 'Bước 1'
-  },
-  {
-    id: 3,
-    imageExercise: <img src={xadon}/>,
-    type: 'Thể hình',
-    star: '4.5',
-    icon: <AiFillStar/>,
-    nameExercise: "Gập bụng",
-    minutes: '45m',
-    calories: '750 Calo',
-    description: '....',
-    teps: 'Bước 1'
-  }
-]
-
-
-
-
+import { Link } from 'react-router-dom'
 import Calendar from 'react-calendar'
+import 'react-calendar/dist/Calendar.css'
+import { IoIosCreate } from 'react-icons/io'
+import { GrPlan } from 'react-icons/gr'
+import { MdPendingActions } from 'react-icons/md'
+import { GiSettingsKnobs } from 'react-icons/gi'
+
+import { useAuth } from '../../Context/useAuth'
+import { exerciseApi, foodApi, planApi } from '../../api/endpoints'
+import useFetch from '../../Components/Hooks/useFetch'
+import Loading from '../../Components/Common/Loading'
+import { EXERCISE_PLACEHOLDER, FOOD_PLACEHOLDER, LOGO_URL, avatarOf, fallbackTo, placeholder } from '../../Components/Utils/images'
+import { PLAN_STATUS_LABEL, formatDate } from '../../Components/Utils/format'
+
+const INTRO_IMAGES = [
+  placeholder('Tập luyện', { width: 190, height: 370 }),
+  placeholder('Dinh dưỡng', { width: 190, height: 370, color: '#624761' }),
+  placeholder('Kế hoạch', { width: 190, height: 370, color: '#749BC2' }),
+  placeholder('Sống khỏe mỗi ngày', { width: 600, height: 450 }),
+]
+const GOAL_ICON = { fontSize: 56, color: '#4682A9' }
+const newestFirst = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt))
+
+const Arrow = () => <span className='material-symbols-outlined' style={{ fontSize: 16, verticalAlign: 'middle' }}>arrow_forward</span>
+
 const Home = () => {
-  const [link, setLink] = useState(true)
-  function clickLink1(){
-    setLink(true)
-  }
-  function clickLink2(){
-    setLink(false)
-  }
+  const { user } = useAuth()
+  const [showIntro, setShowIntro] = useState(true)
+  const { data, loading, error } = useFetch(async () => {
+    const [foods, exercises, plans] = await Promise.all([foodApi.findAll(), exerciseApi.findAll(), planApi.findMine()])
+    return { foods, exercises, plans }
+  }, [], { foods: [], exercises: [], plans: [] })
+
+  const topFoods = [...data.foods].sort((a, b) => b.likeCount - a.likeCount).slice(0, 10)
+  const newFoods = [...data.foods].sort(newestFirst).slice(0, 3)
+  const newExercises = [...data.exercises].sort(newestFirst).slice(0, 3)
+  const currentPlan = data.plans.find((plan) => plan.status === 'IN_PROGRESS') ?? data.plans[0]
+
+  const tab = (label, intro) => (
+    <li className='nav-link' onClick={() => setShowIntro(intro)}>
+      <button type='button' className={showIntro === intro ? 'active_link' : ''}>{label}</button>
+    </li>
+  )
+
   return (
     <div className='page-home d-flex flex-column'>
-
       <div className='nav-home d-flex flex-row'>
-        <li className='nav-link' onClick={clickLink1}>
-          <button className={navClass => navClass.isActive ? 'active_link' : ''}>
-            <a>
-             Giới thiệu
-            </a>
-          </button>
-        </li>
-        <li className='nav-link' onClick={clickLink2}>
-          <button className={navClass => navClass.isActive ? 'active_link' : ''}>
-            <a>Trang chủ</a>
-          </button>
-        </li>
+        {tab('Giới thiệu', true)}
+        {tab('Trang chủ', false)}
       </div>
-      {link ? (
+      {showIntro ? (
         <div className='introduction d-flex flex-column'>
 
 
           <div className='title d-flex flex-row justify-content-center'>
             <div className='title-logo d-flex flex-column'>
               <div className='tieude d-flex flex-row align-items-center'>
-                <img src={logoTHF}/>
+                <img src={LOGO_URL} alt='TITFitness' />
                 <p className='fs-1 fw-bold'>TITFitness</p>
               </div>
 
@@ -174,15 +71,15 @@ const Home = () => {
 
             <div className='title-video d-flex flex-row justify-content-center'>
               <div className='title-1'>
-                <img src={imageronaldo}/>
+                <img src={INTRO_IMAGES[0]} alt='' />
               </div>
 
               <div className='title-2'>
-                <img src={image1}/>
+                <img src={INTRO_IMAGES[1]} alt='' />
               </div>
 
               <div className='title-3'>
-                <img src={image2}/>
+                <img src={INTRO_IMAGES[2]} alt='' />
               </div>
             </div> 
           </div>
@@ -192,19 +89,19 @@ const Home = () => {
             <div className='d-flex flex-row'>
 
               <div className='logo-1 d-flex flex-column align-items-center'>
-                  <img src={logo1}/>
+                  <span className='material-symbols-outlined' style={GOAL_ICON}>fitness_center</span>
                   <p>Tập luyện</p>
                 </div>
                 <div className='logo-1 d-flex flex-column align-items-center'>
-                  <img src={logo2}/>
+                  <span className='material-symbols-outlined' style={GOAL_ICON}>event_note</span>
                   <p>Tạo kế hoạch</p>
                 </div>
                 <div className='logo-1 d-flex flex-column align-items-center'>
-                  <img src={logo3}/>
+                  <span className='material-symbols-outlined' style={GOAL_ICON}>school</span>
                   <p>Học tập</p>
                 </div>
                 <div className='logo-1 d-flex flex-column align-items-center'>
-                  <img src={logo4}/>
+                  <span className='material-symbols-outlined' style={GOAL_ICON}>nutrition</span>
                   <p>Dinh dưỡng</p>
                 </div>
             </div>
@@ -228,7 +125,7 @@ const Home = () => {
                 <p className='note'>Phân chia thời gian tập luyện của các bài tập khác khau, có chi tiết lượng Calo đốt cháy trong một khoảng thời gian nhất định.</p>
               </div>
               <div className='intro-image'>
-                <img src={image3}/>
+                <img src={INTRO_IMAGES[3]} alt='' />
               </div>
             </div>
 
@@ -266,144 +163,113 @@ const Home = () => {
 
       </div>  
       ) : (
-        
-      <div className='Home d-flex flex-column'>
-        <div className='header d-flex flex-row'>
-          <div className='rank'>
-              <p className='fs-4 fw-bold'>Bảng xếp hạng:</p>
-              
-
-              <div className='bang-xep-hang d-flex flex-column'>
-                <div className='reviews d-flex flex-row border border-dark justify-content-between'>
-                  <div className='stt d-flex flex-column border border-dark align-items-center'>
-                  <p className='fs-5'>STT</p>
-                    <p className='fs-6'>1</p>
-                    <p className='fs-6'>2</p>
-                    <p className='fs-6'>3</p>
-                    <p className='fs-6'>4</p>
-                    <p className='fs-6'>5</p>
-                    <p className='fs-6'>6</p>
-                    <p className='fs-6'>7</p>
-                    <p className='fs-6'>8</p>
-                    <p className='fs-6'>9</p>
-                    <p className='fs-6'>10</p>
-                  </div>
-                  <div className='name-plan'>
-                    
-                  </div>
-                  <div className='author'>
-
-                  </div>
-                </div> 
-              </div>
+        <div className='Home d-flex flex-column'>
+          {loading && <Loading />}
+          {error && <p className='text-danger'>{error}</p>}
+          <div className='header d-flex flex-row'>
+            <div className='rank'>
+              <p className='fs-4 fw-bold'>Bảng xếp hạng món ăn:</p>
+              <table className='table table-bordered table-sm bang-xep-hang'>
+                <thead>
+                  <tr><th>STT</th><th>Món ăn</th><th>Tác giả</th><th>❤</th></tr>
+                </thead>
+                <tbody>
+                  {topFoods.map((food, index) => (
+                    <tr key={food.id}>
+                      <td>{index + 1}</td>
+                      <td><Link to={`/app/menu/${food.id}`}>{food.nameFood}</Link></td>
+                      <td>{food.author?.userName ?? '—'}</td>
+                      <td>{food.likeCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
-          <div className='header-2 d-flex flex-column'>
-            <div className='calendar d-flex flex-row'>
-                <Calendar/>
-
+            <div className='header-2 d-flex flex-column'>
+              <div className='calendar d-flex flex-row'>
+                <Calendar locale='vi-VN' />
                 <div className='infor-app d-flex flex-column'>
-                  <div className='infor-01 d-flex flex-row'>
-                    <img className='tu-img' src={tuimg}/>
+                  <Link className='link infor-01 d-flex flex-row' to={`/app/user/${user.id}`}>
+                    <img className='tu-img' src={avatarOf(user)} alt={user.userName} />
                     <div className='d-flex flex-column'>
-
-                      <p className='fs-5 fw-bold'>Nguyễn Như Từ</p>
-                      <p className='fs-6'>Người dùng</p>
+                      <p className='fs-5 fw-bold'>{user.lastFirstName}</p>
+                      <p className='fs-6'>{user.role === 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}</p>
                     </div>
-                    <img className='arr' src={arrow}/>
-                  </div>
-
+                  </Link>
                   <div className='plan-now d-flex flex-column'>
-                    <Link className='link' to='/app/detailplan'>
-                      <p className='fw-bold'>Giảm 10 cân</p>
-                      <p className='d-flex flex-row justify-content-between'>Bắt đầu<span>10/06/2023</span></p>
-                      <div className='status fw-bold'>
-                        Đang thực hiện
-                      </div>
-                    </Link>
+                    {currentPlan ? (
+                      <Link className='link' to={`/app/user/plan/create/${currentPlan.id}`}>
+                        <p className='fw-bold'>{currentPlan.planName}</p>
+                        <p className='d-flex flex-row justify-content-between'>Bắt đầu<span>{formatDate(currentPlan.dayStart)}</span></p>
+                        <div className='status fw-bold'>{PLAN_STATUS_LABEL[currentPlan.status] ?? currentPlan.status}</div>
+                      </Link>
+                    ) : (
+                      <Link className='link' to='/app/user/plan'><p className='fw-bold'>+ Tạo kế hoạch đầu tiên</p></Link>
+                    )}
                   </div>
-                </div>
-            </div>
-            <p className='fs-6 fw-bold'>Kế hoạch mới trong tuần này</p>
-            <div className='news d-flex flex-row '>
-                <div className='food-menu'>
-                  <div className='image-food position-relative'>
-                    <img src={userImg}/>
-                  </div>
-                  <div className='detail-food'>
-                      <p className='caterogy d-flex flex-row justify-content-end'><span>0 <AiFillStar/></span></p>
-                      <p className='caterogy d-flex flex-row justify-content-end fw-bold'>7 days Healthy</p>
-                      <p className='food-name d-flex flex-row justify-content-between'>Thời gian<span>4 tuần</span></p>
-                      <p className='calo d-flex flex-row justify-content-between'>550<span>Chi tiết <img src={arrow}/></span></p>
-                  </div>
-                </div>
-                <div className='food-menu'>
-                  <div className='image-food position-relative'>
-                    <img src={userImg}/>
-                  </div>
-                  <div className='detail-food'>
-                      <p className='caterogy d-flex flex-row justify-content-end'><span>0 <AiFillStar/></span></p>
-                      <p className='caterogy d-flex flex-row justify-content-end fw-bold'>GoHealthy_01</p>
-                      <p className='food-name d-flex flex-row justify-content-between'>Thời gian<span>4 tuần</span></p>
-                      <p className='calo d-flex flex-row justify-content-between'>550<span>Chi tiết <img src={arrow}/></span></p>
-                  </div>
-                </div>
-            </div>
-          </div>
-        </div>
-
-        <div className='new-food-exercise d-flex flex-column'>
-          <p className='title-fx fs-6 fw-bold'>Món ăn mới trong tuần này:</p>
-          <div className='food d-flex flex-row'>
-          {
-            OptionsDetailFood.map(({id, imageFoodDetail, type, star, icon, nameFoodDetail, gam, calories}) => {
-                  return(
-                    <div key={id} className='food-menu'>
-                      <div className='image-food position-relative'>
-                        {imageFoodDetail}
-                      </div>
-                      <div className='detail-food'>
-                          <p className='caterogy d-flex flex-row justify-content-end'><span>{star} {icon}</span></p>
-                          <p className='caterogy d-flex flex-row justify-content-end'>{type}</p>
-                          <p className='food-name fw-bold d-flex flex-row justify-content-between'>{nameFoodDetail}<span>{gam}</span></p>
-                          <p className='calo d-flex flex-row justify-content-between'>{calories}<span>Chi tiết <img src={arrow}/></span></p>
-                        </div>
-                    </div>
-                  )
-                })
-          }
-          </div>
-          <p className='title-fx fs-6 fw-bold'>Món ăn mới trong tuần này:</p>
-          <div className='food d-flex flex-row'>
-            {
-            OptionsExercise.map(({id, imageExercise, type, star, icon, nameExercise, minutes, calories}) => {
-              return(
-              <div key={id} className='food-menu'>
-                <div className='image-food position-relative'>
-                  {imageExercise}
-                </div>
-                <div className='detail-food'>
-                  <p className='caterogy d-flex flex-row justify-content-end'><span>{star}{icon}</span></p>
-                  <p className='caterogy d-flex flex-row justify-content-end'>{type}</p>
-                  <p className='food-name fw-bold d-flex flex-row justify-content-between'>{nameExercise}<span>{minutes}</span></p>
-                  <p className='calo d-flex flex-row justify-content-between'>-{calories}<span>Chi tiết <img src={arrow}/></span></p>
                 </div>
               </div>
-              )
-            })
-        }
+              <p className='fs-6 fw-bold'>Kế hoạch của bạn</p>
+              <div className='news d-flex flex-row'>
+                {data.plans.length === 0 && <p>Chưa có kế hoạch nào.</p>}
+                {data.plans.slice(0, 2).map((plan) => (
+                  <div className='food-menu' key={plan.id}>
+                    <div className='image-food position-relative'>
+                      <img src={placeholder(plan.planName, { color: '#749BC2' })} alt='' />
+                    </div>
+                    <div className='detail-food'>
+                      <p className='caterogy d-flex flex-row justify-content-end fw-bold'>{plan.planName}</p>
+                      <p className='food-name d-flex flex-row justify-content-between'>Bắt đầu<span>{formatDate(plan.dayStart)}</span></p>
+                      <p className='calo d-flex flex-row justify-content-between'>{formatDate(plan.dayEnd)}
+                        <Link className='link' to={`/app/user/plan/create/${plan.id}`}>Chi tiết <Arrow /></Link>
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className='new-food-exercise d-flex flex-column'>
+            <p className='title-fx fs-6 fw-bold'>Món ăn mới:</p>
+            <div className='food d-flex flex-row'>
+              {newFoods.map((food) => (
+                <div key={food.id} className='food-menu'>
+                  <div className='image-food position-relative'>
+                    <img src={food.imageFood || FOOD_PLACEHOLDER} onError={fallbackTo(FOOD_PLACEHOLDER)} alt={food.nameFood} />
+                  </div>
+                  <div className='detail-food'>
+                    <p className='caterogy d-flex flex-row justify-content-end'><span>{food.likeCount} ❤</span></p>
+                    <p className='caterogy d-flex flex-row justify-content-end'>{food.typeFood}</p>
+                    <p className='food-name fw-bold d-flex flex-row justify-content-between'>{food.nameFood}<span>{food.ration} phần</span></p>
+                    <p className='calo d-flex flex-row justify-content-between'>{food.calo} Calo
+                      <Link className='link' to={`/app/menu/${food.id}`}>Chi tiết <Arrow /></Link>
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className='title-fx fs-6 fw-bold'>Bài tập mới:</p>
+            <div className='food d-flex flex-row'>
+              {newExercises.length === 0 && !loading && <p>Chưa có bài tập nào.</p>}
+              {newExercises.map((exercise) => (
+                <div key={exercise.id} className='food-menu'>
+                  <div className='image-food position-relative'>
+                    <img src={exercise.imageExer || EXERCISE_PLACEHOLDER} onError={fallbackTo(EXERCISE_PLACEHOLDER)} alt={exercise.nameExer} />
+                  </div>
+                  <div className='detail-food'>
+                    <p className='caterogy d-flex flex-row justify-content-end'>{exercise.difficulty}</p>
+                    <p className='caterogy d-flex flex-row justify-content-end'>{exercise.typeExer}</p>
+                    <p className='food-name fw-bold d-flex flex-row justify-content-between'>{exercise.nameExer}<span>{exercise.time} phút</span></p>
+                    <p className='calo d-flex flex-row justify-content-between'>-{exercise.calo} Calo</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-        
-      </div>
-      )
-      }
-
-
-     
-      
-     
-
+      )}
     </div>
   )
 }
