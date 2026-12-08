@@ -1,0 +1,207 @@
+package com.titfitness.seed;
+
+import com.titfitness.exercise.Exercise;
+import com.titfitness.food.Food;
+import com.titfitness.plan.DayPlan;
+import com.titfitness.plan.Plan;
+import com.titfitness.plan.PlanStatus;
+import com.titfitness.user.Role;
+import com.titfitness.user.User;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.Consumer;
+import org.bson.types.ObjectId;
+
+/**
+ * Builds the demo data set in memory. Ids are assigned here, so documents can reference each other
+ * (authors, likes, plan days) before anything is written to MongoDB.
+ *
+ * <p>The random generator has a fixed seed: running the seeder twice on the same day gives the same
+ * data (apart from ids and timestamps).
+ */
+class DemoDataFactory {
+
+     record DemoData(List<User> users, List<Food> foods, List<Exercise> exercises, List<Plan> plans,
+               List<DayPlan> dayPlans) {
+     }
+
+     private final String passwordHash;
+     private final LocalDate today;
+     private final Random random = new Random(2026);
+
+     DemoDataFactory(String passwordHash, LocalDate today) {
+          this.passwordHash = passwordHash;
+          this.today = today;
+     }
+
+     DemoData create() {
+          List<User> users = SeedCatalog.USERS.stream().map(this::user).toList();
+          List<String> userIds = users.stream().map(User::getId).toList();
+          // Content is written by the admin, the manager and the regular users alike.
+          List<Food> foods = new ArrayList<>();
+          for (int i = 0; i < SeedCatalog.FOODS.size(); i++) {
+               foods.add(food(SeedCatalog.FOODS.get(i), userIds.get(i % userIds.size()), userIds, i));
+          }
+          List<Exercise> exercises = new ArrayList<>();
+          for (int i = 0; i < SeedCatalog.EXERCISES.size(); i++) {
+               exercises.add(exercise(SeedCatalog.EXERCISES.get(i), userIds.get(i % userIds.size()), userIds, i));
+          }
+
+          List<Plan> plans = new ArrayList<>();
+          List<DayPlan> dayPlans = new ArrayList<>();
+          List<User> members = users.stream().filter(user -> user.getRole() == Role.User).toList();
+          for (int i = 0; i < members.size(); i++) {
+               String ownerId = members.get(i).getId();
+               SeedCatalog.DemoPlan active = SeedCatalog.ACTIVE_PLANS.get(i % SeedCatalog.ACTIVE_PLANS.size());
+               addPlan(plans, dayPlans, ownerId, active, today.minusDays(10), today.plusDays(17),
+                         PlanStatus.IN_PROGRESS);
+               SeedCatalog.DemoPlan done = SeedCatalog.COMPLETED_PLANS.get(i % SeedCatalog.COMPLETED_PLANS.size());
+               addPlan(plans, dayPlans, ownerId, done, today.minusDays(45), today.minusDays(32),
+                         PlanStatus.COMPLETED);
+          }
+          return new DemoData(users, foods, exercises, plans, dayPlans);
+     }
+
+     private User user(SeedCatalog.DemoUser demo) {
+          User user = new User();
+          user.setId(newId());
+          user.setLastFirstName(demo.fullName());
+          user.setUserName(demo.userName());
+          user.setEmail(demo.email());
+          user.setPassword(passwordHash);
+          user.setGender(demo.gender());
+          user.setBirthDate(LocalDate.parse(demo.birthDate()));
+          user.setPhone(demo.phone());
+          user.setAddress(demo.address());
+          user.setAvatar(SeedCatalog.AVATARS + URLEncoder.encode(demo.fullName(), StandardCharsets.UTF_8));
+          user.setRole(Role.valueOf(demo.role()));
+          stamp(user::setCreatedAt, user::setUpdatedAt, 90);
+          return user;
+     }
+
+     private Food food(SeedCatalog.DemoFood demo, String authorId, List<String> userIds, int index) {
+          Food food = new Food();
+          food.setId(newId());
+          food.setUserId(authorId);
+          food.setNameFood(demo.name());
+          food.setTypeFood(demo.type());
+          food.setSupport(demo.support());
+          food.setRation(demo.ration());
+          food.setCalo(demo.calo());
+          food.setMainMaterial(demo.mainMaterial());
+          food.setAuxiliaryMaterials(demo.auxiliaryMaterials());
+          food.setAdditives(demo.additives());
+          food.setCookingMethod(demo.cookingMethod());
+          food.setDescFood(demo.description());
+          food.setCountry(demo.country());
+          food.setImageFood(SeedCatalog.MEAL_IMAGES + demo.image());
+          // Step photos are optional in the app; the demo steps are text only.
+          food.setPreparationMethods(demo.steps().stream()
+                    .map(step -> new Food.PreparationMethod(null, step))
+                    .toList());
+          food.setLikes(someOf(userIds));
+          food.setSaves(someOf(userIds));
+          stamp(food::setCreatedAt, food::setUpdatedAt, 60 - index);
+          return food;
+     }
+
+     private Exercise exercise(SeedCatalog.DemoExercise demo, String authorId, List<String> userIds, int index) {
+          Exercise exercise = new Exercise();
+          exercise.setId(newId());
+          exercise.setUserId(authorId);
+          exercise.setNameExer(demo.name());
+          exercise.setTypeExer(demo.type());
+          exercise.setSupport(demo.support());
+          exercise.setRation(demo.ration());
+          exercise.setCalo(demo.calo());
+          exercise.setTime(demo.minutes());
+          exercise.setDifficulty(demo.difficulty());
+          exercise.setTargetAudience(demo.targetAudience());
+          exercise.setDescExer(demo.description());
+          String images = SeedCatalog.EXERCISE_IMAGES + demo.imageFolder() + "/";
+          exercise.setImageExer(images + "0.jpg");
+          exercise.setProcessing(List.of(
+                    new Exercise.Processing(images + "0.jpg", demo.startStep()),
+                    new Exercise.Processing(images + "1.jpg", demo.moveStep())));
+          exercise.setLikes(someOf(userIds));
+          exercise.setSaves(someOf(userIds));
+          stamp(exercise::setCreatedAt, exercise::setUpdatedAt, 60 - index);
+          return exercise;
+     }
+
+     /** Same shape as PlanService#create: one day plan per calendar day, named "Ngày thứ N". */
+     private void addPlan(List<Plan> plans, List<DayPlan> dayPlans, String ownerId, SeedCatalog.DemoPlan demo,
+               LocalDate start, LocalDate end, PlanStatus status) {
+          Plan plan = new Plan();
+          plan.setId(newId());
+          plan.setUserId(ownerId);
+          plan.setPlanName(demo.name());
+          plan.setDescPlan(demo.description());
+          plan.setDayStart(start);
+          plan.setDayEnd(end);
+          plan.setStatus(status);
+          plan.setCreatedAt(atStartOfDay(start.minusDays(1)));
+          plan.setUpdatedAt(Instant.now());
+          plans.add(plan);
+
+          int dayNumber = 1;
+          for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+               DayPlan day = new DayPlan();
+               day.setId(newId());
+               day.setPlanId(plan.getId());
+               day.setDayName("Ngày thứ " + dayNumber++);
+               day.setDate(date);
+               // Days up to yesterday have been logged; today and later are still empty.
+               if (date.isBefore(today)) {
+                    day.setCaloIn(around(demo.caloInTarget(), 250));
+                    day.setCaloOut(around(demo.caloOutTarget(), 150));
+                    if (random.nextInt(3) == 0) {
+                         day.setNote(SeedCatalog.NOTES.get(random.nextInt(SeedCatalog.NOTES.size())));
+                    }
+               }
+               day.setCreatedAt(plan.getCreatedAt());
+               day.setUpdatedAt(Instant.now());
+               dayPlans.add(day);
+          }
+     }
+
+     private Set<String> someOf(List<String> userIds) {
+          Set<String> picked = new LinkedHashSet<>();
+          for (String id : userIds) {
+               if (random.nextInt(100) < 45) {
+                    picked.add(id);
+               }
+          }
+          return picked;
+     }
+
+     private int around(int target, int spread) {
+          return Math.max(0, target - spread + random.nextInt(2 * spread + 1));
+     }
+
+     /** Spreads creation dates over the past weeks so "newest first" lists look natural. */
+     private void stamp(Consumer<Instant> createdAt, Consumer<Instant> updatedAt,
+               int daysAgo) {
+          Instant created = atStartOfDay(today.minusDays(Math.max(1, daysAgo)))
+                    .plus(8 + random.nextInt(12), ChronoUnit.HOURS);
+          createdAt.accept(created);
+          updatedAt.accept(created);
+     }
+
+     private static Instant atStartOfDay(LocalDate date) {
+          return date.atStartOfDay().toInstant(ZoneOffset.UTC);
+     }
+
+     private static String newId() {
+          return new ObjectId().toHexString();
+     }
+}
