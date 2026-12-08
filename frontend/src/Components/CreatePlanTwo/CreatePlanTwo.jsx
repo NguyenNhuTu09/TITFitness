@@ -1,106 +1,86 @@
-import React, { useTransition } from 'react'
-import NavbarTwo from '../Common/NavbarTwo/NavbarTwo.jsx';
-import { useState, useEffect , useContext} from 'react';
+import { useState } from 'react'
 import './createPlanTwo.css'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import NavbarTwo from '../Common/NavbarTwo/NavbarTwo.jsx'
+import Loading from '../Common/Loading'
+import DayFood from '../DayFood/DayFood.jsx'
+import useFetch from '../Hooks/useFetch'
+import { planApi } from '../../api/endpoints'
+import { errorMessage } from '../../api/client'
+import { PLAN_STATUS_LABEL, formatDate } from '../Utils/format'
 
-import { useNavigate, Link } from 'react-router-dom';
-
-import {BASE_URL} from '../Utils/config.js'
-
-import { AuthContext } from '../../Context/AuthContext.jsx';
-import { useParams } from 'react-router-dom';
-import { useLocation } from 'react-router-dom';
-import DayFood from '../DayFood/DayFood.jsx';
-import { Modal } from 'reactstrap';
-
-let testDayFood = [] // bua an thu 1, 2, 3
-
+/** One plan: pick a day, then edit it below. */
 const CreatePlanTwo = () => {
-     const {id} = useParams()
-     const {user, dispatch} = useContext(AuthContext)
-     const navigate = useNavigate() 
-     const [dayPlanUser, setDayPlanUser] = useState([])
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [selectedId, setSelectedId] = useState(null)
+  const { data, loading, error, setData } = useFetch(async () => {
+    const [plan, days] = await Promise.all([planApi.findById(id), planApi.findDays(id)])
+    return { plan, days }
+  }, [id])
 
-     const handlePlan = async() => {
-          let k = []
-          const resDayPlan = await fetch(`${BASE_URL}/dayplans/`)
-          const dataDayPlan = await resDayPlan.json()
-          for(let i = 0; i < dataDayPlan.data.length; i++){
-               if(dataDayPlan.data[i].planID == id){
-                    k.push(dataDayPlan.data[i])
-               } 
-          }
-          setDayPlanUser(k)
-     }
-     
-     useEffect(() => {
-          handlePlan()
-     }, [])
-     function handleClickBack(){
-          navigate(-1)
-     }
-     
+  const selectedDay = data?.days.find((day) => day.id === selectedId) ?? data?.days[0]
 
-     const [testElement, setTestElement] = useState('')
-     const [dateDayPlan, setDateDayPlan] = useState('')
-     const [dayPlans, setDayPlans] = useState({})
+  const handleSaved = (saved) =>
+    setData((prev) => ({ ...prev, days: prev.days.map((day) => (day.id === saved.id ? saved : day)) }))
 
-     const handleDayPlan = async(e, dateDayPlan) => { 
-          setTestElement(e)
-          const response = await fetch(`${BASE_URL}/dayplans/${e}`)
-          const data = await response.json()
-          setDayPlans(data.data)
-          // console.log(dayPlans)
-          console.log(e)
-          setDateDayPlan(dateDayPlan)
-     }
-          
-     return (
-          <div className="create-plan-two d-flex flex-column">
-               <NavbarTwo/>
-               <div className='body-create-plan-two d-flex flex-column'>
-                    <div className='nav-create-plan d-flex flex-row justify-content-between'>
-                         <Link className='link' to="app/user/plan" onClick={handleClickBack}>
-                              <p className='d-flex flex-row align-items-center'><span class="material-symbols-outlined">arrow_back</span>Quay lại</p>
-                         </Link>
-                         {/* <p className='d-flex flex-row align-items-center'><span class="material-symbols-outlined">bookmark</span>Lưu kế hoạch</p> */}
-                    </div>
+  const handleDelete = async () => {
+    if (!window.confirm('Xóa kế hoạch này và toàn bộ các ngày của nó?')) return
+    try {
+      await planApi.remove(id)
+      navigate('/app/user/plan', { replace: true })
+    } catch (err) {
+      window.alert(errorMessage(err))
+    }
+  }
 
-                    <div className='dashboard-note-plan d-flex flex-column justify-content-between'>
-                         <div className='dashboard d-flex flex-column'>
-                              <div className='control-day d-flex flex-row justify-content-between align-items center'>
-                                   <p className='back d-flex flex-row align-items-center'><span class="material-symbols-outlined">arrow_back_ios</span></p>
-                                   <div className='day-plan d-flex flex-row align-items-center'>
-                                        {
-                                             dayPlanUser.map(({id, dayName, createdAt}, index) => {
-                                                  const daysToAdd = index; 
-                                                  const oldDate = new Date(createdAt);
-                                                  const newDate = new Date(oldDate.getTime() + (daysToAdd * 24 * 60 * 60 * 1000)); 
-                                                  const day = newDate.getDate();6
-                                                  const month = newDate.getMonth() + 1;
-                                                  const year = newDate.getFullYear();
-                                                  const formattedDate = `${year}/${month}/${day}`;
-                                                  return(
-                                                       <div className='day-items d-flex flex-column text-center justify-content-between' key={id}
-                                                       onClick={() => handleDayPlan(id, formattedDate)}>
-                                                            <p className='day-name'>{dayName}</p>
-                                                            <p className='date'>{formattedDate}</p>
-                                                       </div>
-                                                  )
-                                             })
-                                        }
-                                   </div>
-                                   <p className='next d-flex flex-row align-items-center'><span class="material-symbols-outlined">arrow_forward_ios</span></p>
-                              </div>
-                         </div>
-                    </div>
-                    <DayFood id={testElement} dayName={dayPlans.dayName} note={dayPlans.note} dateDayPlan={dateDayPlan}/>
-                    
-
-
-               </div>            
-          </div>
-     )
+  return (
+    <div className='create-plan-two d-flex flex-column'>
+      <NavbarTwo />
+      <div className='body-create-plan-two d-flex flex-column'>
+        <div className='nav-create-plan d-flex flex-row justify-content-between'>
+          <Link className='link' to='/app/user/plan'>
+            <p className='d-flex flex-row align-items-center'><span className='material-symbols-outlined'>arrow_back</span>Quay lại</p>
+          </Link>
+          {data && (
+            <p className='d-flex flex-row align-items-center text-danger' role='button' onClick={handleDelete}>
+              <span className='material-symbols-outlined'>delete</span>Xóa kế hoạch
+            </p>
+          )}
+        </div>
+        {loading && <Loading />}
+        {error && <p className='text-danger'>{error}</p>}
+        {data && (
+          <>
+            <div className='mb-2'>
+              <p className='fs-4 fw-bold mb-1'>{data.plan.planName}</p>
+              <p className='mb-1'>
+                {formatDate(data.plan.dayStart)} – {formatDate(data.plan.dayEnd)} · {PLAN_STATUS_LABEL[data.plan.status] ?? data.plan.status}
+              </p>
+              {data.plan.descPlan && <p className='text-muted'>{data.plan.descPlan}</p>}
+            </div>
+            <div className='dashboard-note-plan d-flex flex-column justify-content-between'>
+              <div className='dashboard d-flex flex-column'>
+                <div className='control-day d-flex flex-row justify-content-between align-items-center'>
+                  <div className='day-plan d-flex flex-row align-items-center' style={{ overflowX: 'auto' }}>
+                    {data.days.map((day) => (
+                      <div key={day.id} role='button' onClick={() => setSelectedId(day.id)}
+                        className='day-items d-flex flex-column text-center justify-content-between'
+                        style={day.id === selectedDay?.id ? { background: '#4682A9', color: 'white' } : undefined}>
+                        <p className='day-name'>{day.dayName}</p>
+                        <p className='date'>{formatDate(day.date)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            {selectedDay && <DayFood key={selectedDay.id} planId={id} day={selectedDay} onSaved={handleSaved} />}
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export default CreatePlanTwo

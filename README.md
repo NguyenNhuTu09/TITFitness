@@ -11,7 +11,7 @@ TIT Fitness is an application that helps users share and learn how to create hea
 ### Prerequisites
 
 Ensure you have the following installed:
-- [Node.js](https://nodejs.org/) (for the frontend)
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (for the frontend)
 - [Java JDK 21](https://adoptium.net/) (for the backend; Maven is bundled as `./mvnw`)
 - [MongoDB](https://www.mongodb.com/) (for the database)
 
@@ -30,6 +30,14 @@ Ensure you have the following installed:
 3. Install the dependencies:
     ```bash
     npm install
+    ```
+
+4. Optional: if the backend is not on `http://localhost:8080`, copy `.env.example` to `.env.local` and set `VITE_API_URL`.
+
+5. Check the code and the production build:
+    ```bash
+    npm run lint
+    npm run build
     ```
 
 ### Backend
@@ -93,4 +101,7 @@ Log in with `POST /api/v1/auth/login`, then use **Authorize** with the returned 
     ```url
     http://localhost:5173
     ```
+
+The frontend talks to `/api/v1` with a short-lived JWT access token and refreshes it automatically
+with the rotating refresh token (see `frontend/src/api/client.js`).
 

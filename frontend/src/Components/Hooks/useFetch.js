@@ -1,32 +1,34 @@
-import {useState, useEffect} from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { errorMessage } from '../../api/client'
 
-const useFetch = (url) => {
-     const [data, setData] = useState([])
-     const [error, setError] = useState(null)
-     const [loading, setLoading] = useState(false)
-     const fetchData = async() =>{
-          setLoading(true)
-          try{
-               const res = await fetch(url)
-               if(!res.ok){
-                    setError('failed to fetch')
-               }
-               const result = await res.json()
-               
-               setData(result.data)
-               setLoading(false)
-          }catch(err){
-               setError(err.message)
-               setLoading(false)
-          }
-     }
-     useEffect(() => {
-          fetchData()
-     }, [url])
-     return (
-          data,
-          error,
-          loading
-     )
+/**
+ * Runs an async loader (usually one of the api/endpoints functions) when the component
+ * mounts and whenever a value in deps changes. Returns { data, error, loading, reload, setData }.
+ *
+ *   const { data: foods, loading } = useFetch(() => foodApi.findAll(), [], [])
+ */
+const useFetch = (loader, deps, initialData = null) => {
+  const [state, setState] = useState({ data: initialData, error: null, loadedKey: null })
+  const [version, setVersion] = useState(0)
+  const key = JSON.stringify([...deps, version])
+
+  useEffect(() => {
+    let cancelled = false
+    loader()
+      .then((data) => !cancelled && setState({ data, error: null, loadedKey: key }))
+      .catch((err) => !cancelled && setState((prev) => ({ ...prev, error: errorMessage(err), loadedKey: key })))
+    return () => {
+      cancelled = true
+    }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- deps are encoded in key
+
+  const setData = useCallback(
+    (update) => setState((prev) => ({ ...prev, data: typeof update === 'function' ? update(prev.data) : update })),
+    [],
+  )
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
+
+  const loading = state.loadedKey !== key
+  return { data: state.data, error: loading ? null : state.error, loading, reload, setData }
 }
 export default useFetch

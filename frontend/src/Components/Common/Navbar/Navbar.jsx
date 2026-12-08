@@ -1,41 +1,33 @@
 
-import React, {useEffect, useState, useContext} from 'react'
-import {NavLink, Link, useNavigate, Outlet, useParams} from 'react-router-dom';
-import {Form, FormGroup} from 'reactstrap'
+import { NavLink, Link, Outlet } from 'react-router-dom'
 import './navbar.css'
 
-import logo from '../../../assets/LogoTHF.png';
-import { BASE_URL } from '../../Utils/config.js';
-import { AuthContext } from '../../../Context/AuthContext.jsx';
+import { LOGO_URL } from '../../Utils/images'
+import { useAuth } from '../../../Context/useAuth'
 
 const nav_link1 = [
   {
     path: '/app/home',
-    icon: <span class="material-symbols-outlined">grid_view</span>,
-    text: <a>Trang chủ</a>
+    icon: <span className="material-symbols-outlined">grid_view</span>,
+    text: 'Trang chủ'
   },
   {
     path: '/app/menu',
-    icon: <span class="material-symbols-outlined">lunch_dining</span>,
-    text: <a>Thực đơn</a>
+    icon: <span className="material-symbols-outlined">lunch_dining</span>,
+    text: 'Thực đơn'
   },
-  // {
-  //   path: '/app/exercise',
-  //   icon:<span class="material-symbols-outlined">exercise</span>,
-  //   text: <a>Bài tập</a>
-  // },
 ]
 
 const nav_link2 = [
   {
     path: '/app/discover',
-    icon: <span class="material-symbols-outlined">insert_chart</span>,
-    text: <a>Theo dõi</a>
+    icon: <span className="material-symbols-outlined">insert_chart</span>,
+    text: 'Theo dõi'
   },
 ]
 
 const Navbar = () => {
-  const {user, dispatch} = useContext(AuthContext)
+  const { user } = useAuth()
   return (
     <>
     <div className='Navbar d-flex flex-column align-items-center justify-content-between'>
@@ -43,21 +35,20 @@ const Navbar = () => {
  
         <div className='logo d-flex flex-column align-items-center'>
           <div className='d-flex flex-rows align-items-center'>
-            <img className='' src={logo}/>
+            <img src={LOGO_URL} alt='TITFitness' />
             <p className='logo_name'>TITFitness</p> 
           </div>
         </div>
         <div className='create d-flex flex-column' id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
           <div className='d-flex flex-rows align-items-center'>
-            <span class="material-symbols-outlined">add</span>
+            <span className="material-symbols-outlined">add</span>
             <p>Tải lên</p>
           </div>
         </div>
 
-        <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-            <Link className='link'><a class="dropdown-item" href="#">Kế hoạch</a></Link>
-            <Link className='link' to={`user/createfood`}><a class="dropdown-item" href="#">Món ăn</a></Link>
-            <Link className='link' to={`user/createExer`}><a class="dropdown-item" href="#">Bài tập</a></Link>
+        <ul className="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+            <li><Link className='dropdown-item' to='/app/user/plan'>Kế hoạch</Link></li>
+            <li><Link className='dropdown-item' to='/app/user/createfood'>Món ăn</Link></li>
           </ul>
         <div className='nav-menu d-flex flex-column align-items-center'>
           {
@@ -78,8 +69,7 @@ const Navbar = () => {
           {/* <hr/> */}
           <li className='nav_item'>
             <NavLink className={navClass => navClass.isActive ? 'active_link d-flex flex-row' : 'd-flex flex-row'} 
-                to={`/app/user/${user.id}`}><span class="material-symbols-outlined">account_circle
-                </span><p>Hồ sơ</p></NavLink>
+                to={`/app/user/${user.id}`}><span className="material-symbols-outlined">account_circle</span><p>Hồ sơ</p></NavLink>
           </li>
           {/* <li className='nav_item'>
             <NavLink className={navClass => navClass.isActive ? 'active_link d-flex flex-row' : 'd-flex flex-row'} 
@@ -89,7 +79,7 @@ const Navbar = () => {
         </div>
      </div>
         <div className='item-other d-flex flex-column align-items-center'>
-          <p className='help d-flex flex-row align-items-center'><span class="material-symbols-outlined">help</span>Trợ giúp</p>
+          <p className='help d-flex flex-row align-items-center'><span className="material-symbols-outlined">help</span>Trợ giúp</p>
         </div>
     </div>
     

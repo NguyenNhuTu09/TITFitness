@@ -1,155 +1,102 @@
-import React, { useContext, useState } from 'react'
+import { useState } from 'react'
 import './register.css'
-import {Link, useNavigate} from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
-import imgRes from '../../assets/image-register.jpg'
-import imgUser from '../../assets/Create.png'
+import { useAuth } from '../../Context/useAuth'
+import { errorMessage } from '../../api/client'
+import { placeholder } from '../../Components/Utils/images'
 
-// import { AuthContext } from '../../context/AuthContext'
-import { AuthContext } from '../../Context/AuthContext'
-import NavbarTwo from '../../Components/Common/NavbarTwo/NavbarTwo'
-import axios from 'axios'
-import {Form} from 'reactstrap'
-import { BASE_URL } from '../../Components/Utils/config'
+const REGISTER_IMAGE = placeholder('TITFitness', { width: 600, height: 800 })
 
 const Register = () => {
-
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [credentials, setCredentials] = useState({
-    lastFirstName: undefined,
-    email: undefined,
-    password: undefined,
-    userName: undefined,
-    date: undefined,
-    phone: undefined,
-    gender: undefined,
-    address: undefined,
-    avatar: undefined
-  })
-
-  const {dispatch} = useContext(AuthContext)
+  const { register } = useAuth()
   const navigate = useNavigate()
+  const [form, setForm] = useState({
+    lastFirstName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    userName: '',
+    birthDate: '',
+    phone: '',
+    gender: 'Nam',
+    address: '',
+  })
+  const [error, setError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const handleChange = (e) => {
-    setCredentials(prev=>({...prev, [e.target.id]:e.target.value }))
+    setForm((prev) => ({ ...prev, [e.target.id]: e.target.value }))
   }
 
-  const handleFileChange = async(e) => {
-    try{
-        const file = e.target.files[0];
-        const formData = new FormData();
-        formData.append('image', file);
-        const response = await axios.post(`${BASE_URL}/upload/image`, formData);
-        const imageUrl = response.data.url;
-        console.log(imageUrl)
-        setSelectedFile(imageUrl);
-        setCredentials(prevCredentials => ({
-              ...prevCredentials,
-              avatar: imageUrl,
-            }));
-        setIsImageUploaded(true);
-        console.log(credentials.avatar);
-    }catch(err){
-         console.error('Error uploading image:', err.message);
-    }
-  };
-  const [isImageUploaded, setIsImageUploaded] = useState(false);
-  const handleSubmit = async(e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!isImageUploaded) {
-      alert('Please upload the image first.');
-      return;
+    setError(null)
+    if (form.password !== form.confirmPassword) {
+      setError('Mật khẩu nhập lại không khớp')
+      return
     }
-    try{
-      const res = await fetch(`${BASE_URL}/users/auth/register`, {
-        method: 'post',
-        headers: {
-          'content-type':'application/json'
-        },
-        body: JSON.stringify(credentials)
-      })
-      const result = await res.json()
-      if(!res.ok){
-        alert(result.message)
-        navigate('/register')
-      }else if(res.ok){
-        alert("Tao tai khoan than cong")
-        dispatch({type:'REGISTER_SUCCESS'})
-        navigate('/login')
-      }
-
-    }catch(error){
-      alert(error.message)
+    setSubmitting(true)
+    try {
+      // eslint-disable-next-line no-unused-vars
+      const { confirmPassword, ...body } = form
+      // Image upload needs a login and the API has no profile update yet, so no avatar here.
+      await register({ ...body, birthDate: body.birthDate || null, phone: body.phone || null })
+      navigate('/app/home', { replace: true })
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSubmitting(false)
     }
   }
+
   return (
     <div className='Register d-flex flex-row justify-content-between'>
       <div className='infor-register d-flex flex-column'>
         <p className='fs-2 fw-bold'>Đăng ký</p>
-        <Form onSubmit={handleSubmit} className='d-flex flex-column'>
+        <form onSubmit={handleSubmit} className='d-flex flex-column'>
+          {error && <div className='alert alert-danger' style={{ whiteSpace: 'pre-line' }}>{error}</div>}
           <div className='infor d-flex flex-row'>
-
             <div className='infor-01 d-flex flex-column'>
-              <img src={selectedFile}/>
-              <input className='file form-control-sm' type="file"
-               onChange={handleFileChange}
-               required id='avatar'
-              ></input>
-              <input className="form-control name" type="text" placeholder="Họ và tên"
-               onChange={handleChange}
-               required id='lastFirstName'
-               ></input>
+              <input className='form-control name' type='text' placeholder='Họ và tên'
+                value={form.lastFirstName} onChange={handleChange} required maxLength={100} id='lastFirstName' />
               <div className='date-gender d-flex flex-row justify-content-between'>
-                <input className="form-control date" type="date" placeholder="Ngày sinh"
-                onChange={handleChange}
-                required id='date'
-                ></input>
-                <select className="form-select" aria-label="Default select example" placeholder='Giới tính'
-                onChange={handleChange}
-                required id='gender'
-                >
-                  <option value="Nam">Nam</option>
-                  <option value="Nữ">Nữ</option>
+                <input className='form-control date' type='date' value={form.birthDate}
+                  onChange={handleChange} id='birthDate' />
+                <select className='form-select' value={form.gender} onChange={handleChange} id='gender'>
+                  <option value='Nam'>Nam</option>
+                  <option value='Nữ'>Nữ</option>
+                  <option value='Khác'>Khác</option>
                 </select>
               </div>
-
-              <input class="form-control name" type="text" placeholder="Số điện thoại"
-              onChange={handleChange}
-              required id='phone'
-              ></input>
+              <input className='form-control name' type='tel' placeholder='Số điện thoại'
+                value={form.phone} onChange={handleChange} pattern='\+?[0-9 ]{8,15}' id='phone' />
             </div>
             <div className='infor-02 d-flex flex-column'>
-              <input className="form-control" type="text" placeholder="Địa chỉ"
-              onChange={handleChange}
-              required id='address'
-              ></input>
-              <input className="form-control" type="text" placeholder="Email"
-              onChange={handleChange}
-              required id='email'
-              ></input>
-              <input className="form-control" type="text" placeholder="Tên người dùng"
-              onChange={handleChange}
-              required id='userName'
-              ></input>
-              <input className="form-control" type="password" placeholder="Mật khẩu"
-              onChange={handleChange}
-              required id='password'
-              ></input>
-              <input className="form-control" type="password" placeholder="Nhập lại mật khẩu"></input>
+              <input className='form-control' type='text' placeholder='Địa chỉ'
+                value={form.address} onChange={handleChange} maxLength={255} id='address' />
+              <input className='form-control' type='email' placeholder='Email'
+                value={form.email} onChange={handleChange} required autoComplete='email' id='email' />
+              <input className='form-control' type='text' placeholder='Tên người dùng'
+                value={form.userName} onChange={handleChange} required maxLength={50} id='userName' />
+              <input className='form-control' type='password' placeholder='Mật khẩu (ít nhất 8 ký tự)'
+                value={form.password} onChange={handleChange} required minLength={8} maxLength={72}
+                autoComplete='new-password' id='password' />
+              <input className='form-control' type='password' placeholder='Nhập lại mật khẩu'
+                value={form.confirmPassword} onChange={handleChange} required autoComplete='new-password' id='confirmPassword' />
             </div>
           </div>
 
           <div className='footer-res d-flex flex-column align-items-center'>
-            <button type='submit' className='btn btn-primary fs-5 fw-bold'>
-              Đăng ký
+            <button type='submit' className='btn btn-primary fs-5 fw-bold' disabled={submitting}>
+              {submitting ? 'Đang tạo tài khoản...' : 'Đăng ký'}
             </button>
-            <p className='fs-6 fw-bold'>Tài khoản của bạn đã sẵn sàng, <Link to='/login'>Đăng nhập</Link></p>
+            <p className='fs-6 fw-bold'>Bạn đã có tài khoản, <Link to='/login'>Đăng nhập</Link></p>
           </div>
-        </Form>
-
+        </form>
       </div>
       <div className='image-register d-flex align-items-center'>
-        <img src={imgRes}/>
+        <img src={REGISTER_IMAGE} alt='' />
       </div>
     </div>
   )
