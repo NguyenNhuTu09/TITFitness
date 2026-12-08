@@ -85,6 +85,16 @@ The backend will be running on:
 API documentation (Swagger UI) is at http://localhost:8080/swagger-ui.html.
 Log in with `POST /api/v1/auth/login`, then use **Authorize** with the returned `accessToken`.
 
+### Database indexes
+
+The backend creates the indexes it needs at startup (`MongoIndexInitializer`), for example a unique index
+on `users.email`. It compares indexes by their keys and options, not by name, so indexes left by the old
+version of the app (such as `email_1`) are reused instead of failing startup with
+`IndexOptionsConflict ... Index already exists with a different name`. An old index on the same field with
+different options (e.g. not unique) is dropped and created again; documents are never touched.
+If a unique index cannot be created because of duplicate data, startup stops with a message naming the
+collection: fix the data (see `scripts/migrations`) or reset it with the demo data command below.
+
 ### Demo data (wipe and reseed)
 
 The `seed` profile is a one-off command that **deletes every document** in the app's collections
