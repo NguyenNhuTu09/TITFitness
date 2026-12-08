@@ -1,0 +1,72 @@
+package com.titfitness.seed;
+
+import com.titfitness.auth.PasswordService;
+import com.titfitness.auth.RefreshToken;
+import com.titfitness.exercise.Exercise;
+import com.titfitness.food.Food;
+import com.titfitness.plan.DayPlan;
+import com.titfitness.plan.Plan;
+import com.titfitness.user.User;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Service;
+
+/**
+ * Deletes every document of the app's collections and inserts a fresh {@link DemoDataFactory} data set.
+ *
+ * <p>Documents are removed one collection at a time with {@code deleteMany}, not by dropping the
+ * collections, so the indexes (unique email, TTL on refresh tokens, ...) stay in place.
+ */
+@Service
+@Profile("seed")
+@RequiredArgsConstructor
+class DemoDataSeeder {
+
+     /** Order matters only for readability of the log; there are no foreign keys in MongoDB. */
+     static final List<Class<?>> WIPED_TYPES = List.of(
+               RefreshToken.class, DayPlan.class, Plan.class, Food.class, Exercise.class, User.class);
+
+     private final MongoTemplate mongoTemplate;
+     private final PasswordService passwordService;
+     private final Clock clock = Clock.systemDefaultZone();
+
+     String databaseName() {
+          return mongoTemplate.getDb().getName();
+     }
+
+     Result reseed(String demoPassword) {
+          Map<String, Long> deleted = new LinkedHashMap<>();
+          for (Class<?> type : WIPED_TYPES) {
+               long count = mongoTemplate.remove(new Query(), type).getDeletedCount();
+               deleted.put(mongoTemplate.getCollectionName(type), count);
+          }
+
+          DemoDataFactory.DemoData data = new DemoDataFactory(passwordService.hash(demoPassword), LocalDate.now(clock))
+                    .create();
+
+          Map<String, Integer> inserted = new LinkedHashMap<>();
+          insert(inserted, data.users(), User.class);
+          insert(inserted, data.foods(), Food.class);
+          insert(inserted, data.exercises(), Exercise.class);
+          insert(inserted, data.plans(), Plan.class);
+          insert(inserted, data.dayPlans(), DayPlan.class);
+
+          List<String> emails = data.users().stream().map(User::getEmail).toList();
+          return new Result(deleted, inserted, emails);
+     }
+
+     private <T> void insert(Map<String, Integer> inserted, List<T> documents, Class<T> type) {
+          mongoTemplate.insert(documents, type);
+          inserted.put(mongoTemplate.getCollectionName(type), documents.size());
+     }
+
+     record Result(Map<String, Long> deleted, Map<String, Integer> inserted, List<String> demoEmails) {
+     }
+}
