@@ -1,0 +1,94 @@
+/*
+ * Entry stylesheet.
+ *
+ * While old pages still use Bootstrap, its utility classes share names with Tailwind's (.border, .p-4,
+ * .text-muted...) and are marked !important, which beats any layer. So, for the migration only, Tailwind's
+ * utilities are marked important too: a Tailwind class always wins, and Bootstrap and the old global rules
+ * (unlayered) still style the old pages. Drop `important` and the two legacy imports once Bootstrap is gone.
+ */
+@import 'tailwindcss' important;
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import './legacy.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Components use the semantic names (bg-surface, text-muted, bg-accent...), never raw colors. */
+:root {
+  --tf-bg: #f5f6f3;
+  --tf-surface: #ffffff;
+  --tf-surface-2: #eef0eb;
+  --tf-ink: #121612;
+  --tf-muted: #575e57;           /* 6.6:1 on white, passes WCAG AA for small text */
+  --tf-line: #e2e5df;
+  --tf-accent: #b4ec51;          /* lime: the single accent, for the most important thing on screen */
+  --tf-accent-hover: #a3de3a;
+  --tf-accent-ink: #121612;      /* text on the accent */
+  --tf-accent-strong: #3f6212;   /* accent as text or icon on light surfaces */
+  --tf-success: #15803d;
+  --tf-success-soft: #dcfce7;
+  --tf-warning: #c2410c;
+  --tf-warning-soft: #ffedd5;
+  --tf-danger: #b91c1c;
+  --tf-danger-soft: #fee2e2;
+  --tf-shadow: 0 1px 2px rgb(18 22 18 / 0.04), 0 4px 16px rgb(18 22 18 / 0.05);
+  color-scheme: light;
+
+  /* Bootstrap (old pages) follows the same tokens. */
+  --bs-body-bg: var(--tf-bg);
+  --bs-body-color: var(--tf-ink);
+  --bs-body-font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+.dark {
+  --tf-bg: #0c0f0c;
+  --tf-surface: #151915;
+  --tf-surface-2: #1e231e;
+  --tf-ink: #eef2ec;
+  --tf-muted: #a5ada3;
+  --tf-line: #2a302a;
+  --tf-accent: #b4ec51;
+  --tf-accent-hover: #c4f36d;
+  --tf-accent-ink: #121612;
+  --tf-accent-strong: #c4f36d;
+  --tf-success: #4ade80;
+  --tf-success-soft: rgb(74 222 128 / 0.14);
+  --tf-warning: #fb923c;
+  --tf-warning-soft: rgb(251 146 60 / 0.14);
+  --tf-danger: #f87171;
+  --tf-danger-soft: rgb(248 113 113 / 0.14);
+  --tf-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: var(--tf-bg);
+  --color-surface: var(--tf-surface);
+  --color-surface-2: var(--tf-surface-2);
+  --color-ink: var(--tf-ink);
+  --color-muted: var(--tf-muted);
+  --color-line: var(--tf-line);
+  --color-accent: var(--tf-accent);
+  --color-accent-hover: var(--tf-accent-hover);
+  --color-accent-ink: var(--tf-accent-ink);
+  --color-accent-strong: var(--tf-accent-strong);
+  --color-success: var(--tf-success);
+  --color-success-soft: var(--tf-success-soft);
+  --color-warning: var(--tf-warning);
+  --color-warning-soft: var(--tf-warning-soft);
+  --color-danger: var(--tf-danger);
+  --color-danger-soft: var(--tf-danger-soft);
+
+  --radius-card: 1rem;
+  --shadow-card: var(--tf-shadow);
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-strong;
+  }
+}

@@ -1,14 +1,21 @@
 import React from 'react'
-import 'bootstrap/dist/css/bootstrap.min.css'
-import 'bootstrap' // dropdowns and modals via data-bs-* attributes
+import './styles/index.css'
+import 'bootstrap' // old pages still open dropdowns and modals via data-bs-* attributes
 import ReactDOM from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
 import App from './App.jsx'
+import { queryClient } from './api/queryClient'
 import { AuthContextProvider } from './Context/AuthContext'
+import { ThemeProvider } from './theme/ThemeProvider'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <AuthContextProvider>
-      <App />
-    </AuthContextProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthContextProvider>
+          <App />
+        </AuthContextProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </React.StrictMode>,
 )

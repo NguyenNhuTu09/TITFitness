@@ -3,7 +3,7 @@
 TIT Fitness is an application that helps users share and learn how to create healthy dishes
 
 # Technology
-- Frontend: Reactjs  
+- Frontend: React 18, Vite, Tailwind CSS v4, TanStack Query
 - Backend: Spring Boot 
 - Database: MongoDB
 - Other: Cloudinary
@@ -188,3 +188,17 @@ Running the command again resets the data again.
 The frontend talks to `/api/v1` with a short-lived JWT access token and refreshes it automatically
 with the rotating refresh token (see `frontend/src/api/client.js`).
 
+
+### Frontend structure
+
+The UI is moving page by page to a new design system built with Tailwind CSS v4:
+
+- `src/styles/index.css`: design tokens (colors, radius, shadow, light and dark theme) as CSS variables.
+  Components use the semantic names (`bg-surface`, `text-muted`, `bg-accent`), never raw colors.
+- `src/ui/`: the component kit (Button, Card, Chip, Field/Input/Select, Menu, Modal, Tabs, Skeleton,
+  Stat, StatusBadge, EmptyState, ErrorState, Avatar).
+- `src/layout/`: the app shell (labelled sidebar, top bar and bottom tab bar on phones, and an optional
+  right panel that a page fills with `<Aside>`).
+- `src/api/queries.js`: TanStack Query hooks and query keys; `src/api/queryClient.js` holds the defaults.
+- `src/features/`: redesigned pages (Exercises so far). Older pages still use Bootstrap and SCSS until
+  they are rebuilt.
