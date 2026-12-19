@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import './user.css'
+import './user.scss'
 import { useAuth } from '../../Context/useAuth'
 import { exerciseApi, foodApi, planApi } from '../../api/endpoints'
 import useFetch from '../../Components/Hooks/useFetch'

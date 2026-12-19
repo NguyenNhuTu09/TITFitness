@@ -1,6 +1,6 @@
 
 import { NavLink, Link, Outlet } from 'react-router-dom'
-import './navbar.css'
+import './navbar.scss'
 
 import { LOGO_URL } from '../../Utils/images'
 import { useAuth } from '../../../Context/useAuth'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import './discover.css'
+import './discover.scss'
 import NavbarTwo from '../Common/NavbarTwo/NavbarTwo.jsx'
 import Loading from '../Common/Loading'
 import useFetch from '../Hooks/useFetch'

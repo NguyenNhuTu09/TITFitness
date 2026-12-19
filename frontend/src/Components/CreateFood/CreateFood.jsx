@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import './createFood.css'
+import './createFood.scss'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../Context/useAuth'
 import { foodApi, mediaApi } from '../../api/endpoints'

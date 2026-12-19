@@ -1,4 +1,4 @@
-import './searchUser.css'
+import './searchUser.scss'
 import { useNavigate, useParams } from 'react-router-dom'
 import { exerciseApi, foodApi, userApi } from '../../api/endpoints'
 import useFetch from '../Hooks/useFetch'

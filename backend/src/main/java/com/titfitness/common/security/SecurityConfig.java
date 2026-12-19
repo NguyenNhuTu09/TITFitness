@@ -50,6 +50,7 @@ public class SecurityConfig {
                     .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .authorizeHttpRequests(auth -> auth
                               .requestMatchers("/error").permitAll()
+                              .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                               .requestMatchers(API_DOCS).permitAll()
                               .requestMatchers(HttpMethod.POST,
                                         "/api/v1/auth/register",

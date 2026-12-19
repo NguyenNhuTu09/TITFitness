@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import './menu.css'
+import './menu.scss'
 import { Link } from 'react-router-dom'
 import NavbarTwo from '../../Components/Common/NavbarTwo/NavbarTwo.jsx'
 import Loading from '../../Components/Common/Loading'

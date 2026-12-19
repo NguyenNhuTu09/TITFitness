@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Sass is compiled by Vite; never commit compiled CSS or source maps
+*.css.map
