@@ -107,6 +107,18 @@ The backend will be running on:
 API documentation (Swagger UI) is at http://localhost:8080/swagger-ui.html.
 Log in with `POST /api/v1/auth/login`, then use **Authorize** with the returned `accessToken`.
 
+### Backend tests
+
+```bash
+cd backend
+./mvnw verify
+```
+
+Unit tests need nothing else. The integration tests in `src/test/java/com/titfitness/it` start a real
+MongoDB 8 in Docker with [Testcontainers](https://testcontainers.com), so Docker must be running. They call the
+API over HTTP with real JWTs and cover the auth flow (register, login, refresh rotation, logout), foods and plans,
+including that one user cannot change or read another user's data.
+
 ### Database indexes
 
 The backend creates the indexes it needs at startup (`MongoIndexInitializer`), for example a unique index
