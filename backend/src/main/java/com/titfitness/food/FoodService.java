@@ -1,6 +1,7 @@
 package com.titfitness.food;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -15,10 +16,12 @@ import com.titfitness.common.exception.ResourceNotFoundException;
 import com.titfitness.common.reaction.Reaction;
 import com.titfitness.common.reaction.ReactionResponse;
 import com.titfitness.common.reaction.ReactionService;
+import com.titfitness.common.web.CatalogFacets;
 import com.titfitness.common.web.CatalogFilters;
 import com.titfitness.common.web.CatalogSearch;
 import com.titfitness.common.web.CatalogSort;
 import com.titfitness.common.web.PageResponse;
+import com.titfitness.food.dto.FoodFacets;
 import com.titfitness.food.dto.FoodFilter;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.food.dto.FoodRequest;
@@ -32,6 +35,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class FoodService {
 
+     /** Calorie chips of the food library (kcal per serving, both bounds inclusive). */
+     static final List<CatalogFacets.CalorieRange> CALORIE_RANGES = List.of(
+               new CatalogFacets.CalorieRange("UNDER_300", null, 299),
+               new CatalogFacets.CalorieRange("FROM_300_TO_500", 300, 500),
+               new CatalogFacets.CalorieRange("OVER_500", 501, null));
+
+
      private final FoodRepository foodRepository;
      private final MongoTemplate mongoTemplate;
      private final ReactionService reactionService;
@@ -43,32 +53,48 @@ public class FoodService {
       *                 likedByMe / savedByMe
       */
      public PageResponse<FoodResponse> find(FoodFilter filter, String sort, Pageable pageable, String viewerId) {
-          List<Criteria> criteria = new ArrayList<>();
+          CatalogFacets.Filters filters = filters(filter, viewerId);
+          Page<Food> page = CatalogSearch.find(mongoTemplate, Food.class, filters.all(), filter.q(),
+                    CatalogSort.parse(sort, filter.q() != null), "nameFood", pageable);
+          return PageResponse.from(page, items -> toResponses(items, viewerId));
+     }
+
+     /** Counts for the filter chips: types, countries and calorie ranges, under the other active filters. */
+     public FoodFacets facets(FoodFilter filter, String viewerId) {
+          CatalogFacets.Filters filters = filters(filter, viewerId);
+          String collection = mongoTemplate.getCollectionName(Food.class);
+          return new FoodFacets(
+                    CatalogFacets.total(mongoTemplate, collection, filters),
+                    CatalogFacets.countBy(mongoTemplate, collection, filters, "type", "typeFood"),
+                    CatalogFacets.countBy(mongoTemplate, collection, filters, "country", "country"),
+                    CatalogFacets.countCalories(mongoTemplate, collection, filters, "calories", CALORIE_RANGES));
+     }
+
+     /**
+      * The filters of a request, split by dimension so the facets can leave one out.
+      * The liked / saved filters need a login.
+      */
+     private CatalogFacets.Filters filters(FoodFilter filter, String viewerId) {
+          List<Criteria> base = new ArrayList<>();
           if (filter.liked() || filter.saved()) {
                if (viewerId == null) {
                     throw new AuthenticationCredentialsNotFoundException("Log in to see what you liked or saved");
                }
                if (filter.liked()) {
-                    criteria.add(ReactionService.by(Reaction.LIKE, viewerId));
+                    base.add(ReactionService.by(Reaction.LIKE, viewerId));
                }
                if (filter.saved()) {
-                    criteria.add(ReactionService.by(Reaction.SAVE, viewerId));
+                    base.add(ReactionService.by(Reaction.SAVE, viewerId));
                }
           }
-          if (filter.type() != null) {
-               criteria.add(Criteria.where("typeFood").is(filter.type()));
-          }
-          if (filter.country() != null) {
-               criteria.add(Criteria.where("country").is(filter.country()));
-          }
           if (filter.authorId() != null) {
-               criteria.add(Criteria.where("userID").is(filter.authorId()));
+               base.add(Criteria.where("userID").is(filter.authorId()));
           }
-          CatalogFilters.calorieRange(filter.minCalo(), filter.maxCalo()).ifPresent(criteria::add);
-          boolean hasText = filter.q() != null;
-          Page<Food> page = CatalogSearch.find(mongoTemplate, Food.class, criteria, filter.q(),
-                    CatalogSort.parse(sort, hasText), "nameFood", pageable);
-          return PageResponse.from(page, items -> toResponses(items, viewerId));
+          Map<String, Criteria> dimensions = new LinkedHashMap<>();
+          dimensions.put("type", filter.type() == null ? null : Criteria.where("typeFood").is(filter.type()));
+          dimensions.put("country", filter.country() == null ? null : Criteria.where("country").is(filter.country()));
+          dimensions.put("calories", CatalogFilters.calorieRange(filter.minCalo(), filter.maxCalo()).orElse(null));
+          return new CatalogFacets.Filters(base, dimensions, filter.q());
      }
 
      public FoodResponse findById(String id, String viewerId) {

@@ -200,5 +200,5 @@ The UI is moving page by page to a new design system built with Tailwind CSS v4:
 - `src/layout/`: the app shell (labelled sidebar, top bar and bottom tab bar on phones, and an optional
   right panel that a page fills with `<Aside>`).
 - `src/api/queries.js`: TanStack Query hooks and query keys; `src/api/queryClient.js` holds the defaults.
-- `src/features/`: redesigned pages (Exercises so far). Older pages still use Bootstrap and SCSS until
+- `src/features/`: redesigned pages (the food and exercise library so far). Older pages still use Bootstrap and SCSS until
   they are rebuilt.

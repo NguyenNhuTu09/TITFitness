@@ -7,13 +7,16 @@ import App from './App.jsx'
 import { queryClient } from './api/queryClient'
 import { AuthContextProvider } from './Context/AuthContext'
 import { ThemeProvider } from './theme/ThemeProvider'
+import { ToastProvider } from './ui'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthContextProvider>
-          <App />
+          <ToastProvider>
+            <App />
+          </ToastProvider>
         </AuthContextProvider>
       </QueryClientProvider>
     </ThemeProvider>

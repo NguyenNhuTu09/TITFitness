@@ -45,6 +45,8 @@ export const foodApi = {
   /** One page: { items, page, size, totalItems, totalPages, hasNext }. Params: q, type, country, minCalo, maxCalo, author, liked, saved, sort, page, size. */
   find: (params) => data(api.get('/foods', { params })),
   findAll: () => allPages('/foods'),
+  /** Counts for the filter chips: { total, types, countries, calories }. Same params as find, without paging. */
+  facets: (params) => data(api.get('/foods/facets', { params })),
   /** Whole-word search in name, ingredients and description; accents optional ("pho" finds "Phở"). */
   search: (q) => data(api.get('/foods', { params: { q, size: 10 } })).then((page) => page.items),
   findById: (id) => data(api.get(`/foods/${id}`)),
@@ -61,7 +63,10 @@ export const exerciseApi = {
   /** One page. Params: q, type, difficulty, minCalo, maxCalo, maxTime, author, liked, saved, sort, page, size. */
   find: (params) => data(api.get('/exercises', { params })),
   findAll: () => allPages('/exercises'),
+  /** Counts for the filter chips: { total, types, difficulties, calories }. Same params as find, without paging. */
+  facets: (params) => data(api.get('/exercises/facets', { params })),
   findById: (id) => data(api.get(`/exercises/${id}`)),
+  remove: (id) => api.delete(`/exercises/${id}`),
   like: (id) => data(api.put(`/exercises/${id}/like`)),
   unlike: (id) => data(api.delete(`/exercises/${id}/like`)),
   save: (id) => data(api.put(`/exercises/${id}/save`)),

@@ -6,8 +6,9 @@ import { cn } from './cn'
 /**
  * Dialog built on the native <dialog>: the browser traps focus, closes on Escape and restores focus.
  * Controlled with `open` / `onClose`; clicking the backdrop also closes it.
+ * `variant='sheet'` slides up from the bottom edge (for details on phones).
  */
-export const Modal = ({ open, onClose, title, description, footer, className, children }) => {
+export const Modal = ({ open, onClose, title, description, footer, variant = 'dialog', className, children }) => {
   const ref = useRef(null)
   const id = useId()
 
@@ -26,8 +27,10 @@ export const Modal = ({ open, onClose, title, description, footer, className, ch
       onClose={onClose}
       onClick={(event) => { if (event.target === ref.current) onClose() }}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] max-w-lg rounded-card border border-line bg-surface p-0 text-ink shadow-card',
-        'backdrop:bg-black/40 backdrop:backdrop-blur-sm',
+        'border border-line bg-surface p-0 text-ink shadow-card backdrop:bg-black/40 backdrop:backdrop-blur-sm',
+        variant === 'sheet'
+          ? 'mx-auto mt-auto mb-0 max-h-[88dvh] w-full max-w-2xl rounded-t-card rounded-b-none'
+          : 'm-auto w-[calc(100%-2rem)] max-w-lg rounded-card',
         className,
       )}
     >
