@@ -79,6 +79,26 @@ public class AuthService {
           refreshTokenService.revoke(refreshToken);
      }
 
+     /**
+      * Checks the current password, stores the new one and ends every session of the user (all refresh tokens),
+      * then starts a new session for the caller. Access tokens already issued stay valid until they expire
+      * (15 minutes), as they are not stored.
+      */
+     public TokenResponse changePassword(String userId, String currentPassword, String newPassword) {
+          User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS));
+          if (!passwordService.matches(currentPassword, user.getPassword())) {
+               throw new BadCredentialsException("Current password is wrong");
+          }
+          if (currentPassword.equals(newPassword)) {
+               throw new IllegalArgumentException("The new password must be different from the current one");
+          }
+          user.setPassword(passwordService.hash(newPassword));
+          userRepository.save(user);
+          refreshTokenService.revokeAll(userId);
+          return issueTokens(user);
+     }
+
      private TokenResponse issueTokens(User user) {
           return TokenResponse.bearer(jwtService.issueAccessToken(user), refreshTokenService.issue(user.getId()),
                     jwtService.accessTokenTtlSeconds());

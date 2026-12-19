@@ -1,4 +1,5 @@
 import { api } from './client'
+import { tokenStorage } from './tokenStorage'
 
 const data = (request) => request.then((response) => response.data)
 
@@ -24,6 +25,20 @@ export const authApi = {
 export const userApi = {
   me: () => data(api.get('/users/me')),
   findById: (id) => data(api.get(`/users/${id}`)),
+  /** Partial update: only the fields sent change. */
+  updateMe: (changes) => data(api.patch('/users/me', changes)),
+  /** Ends every other session and keeps this one logged in with the new token pair. */
+  changePassword: async (currentPassword, newPassword) => {
+    tokenStorage.save(await data(api.put('/users/me/password', { currentPassword, newPassword })))
+  },
+  body: () => data(api.get('/users/me/body')),
+  /** { heightCm, weightKg, activityLevel, goal, dailyCalorieTarget } */
+  updateBody: (body) => data(api.put('/users/me/body', body)),
+  /** { bmr, tdee, suggestedTarget, target, goal, missing } */
+  energy: () => data(api.get('/users/me/energy')),
+  bodyLogs: (from, to) => data(api.get('/users/me/body-logs', { params: { from, to } })),
+  logWeight: (entry) => data(api.post('/users/me/body-logs', entry)),
+  deleteBodyLog: (id) => api.delete(`/users/me/body-logs/${id}`),
 }
 
 export const foodApi = {

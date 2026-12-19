@@ -9,6 +9,8 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import com.titfitness.user.body.BodyProfile;
+
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -38,6 +40,9 @@ public class User {
      private String address;
      private String avatar;
      private Role role = Role.User;
+
+     /** Height, weight, activity and goal; {@code null} until the user fills them in. */
+     private BodyProfile body;
 
      @CreatedDate
      private Instant createdAt;

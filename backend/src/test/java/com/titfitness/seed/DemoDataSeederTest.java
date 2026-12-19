@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.mongodb.client.result.DeleteResult;
 import com.titfitness.auth.PasswordService;
 import com.titfitness.user.User;
+import com.titfitness.user.body.BodyLog;
 import com.titfitness.auth.RefreshToken;
 import com.titfitness.common.config.TestMappingContexts;
 import com.titfitness.exercise.Exercise;
@@ -41,7 +42,7 @@ class DemoDataSeederTest {
 
      private static final Map<Class<?>, String> COLLECTIONS = Map.of(RefreshToken.class, "refresh_tokens",
                DayPlan.class, "dayplans", Plan.class, "plans", Food.class, "foods", Exercise.class, "exercises",
-               User.class, "users");
+               User.class, "users", BodyLog.class, "body_logs");
 
      @Test
      void wipesEveryAppCollectionThenInsertsDemoDataWithBcryptPasswords() {
@@ -64,7 +65,7 @@ class DemoDataSeederTest {
           }
           assertThat(result.deleted()).hasSize(DemoDataSeeder.WIPED_TYPES.size()).allSatisfy((name, count) ->
                     assertThat(count).isEqualTo(3));
-          assertThat(result.inserted()).containsKeys("users", "foods", "exercises", "plans", "dayplans");
+          assertThat(result.inserted()).containsKeys("users", "foods", "exercises", "plans", "dayplans", "body_logs");
           assertThat(result.droppedIndexes()).containsExactly("plans.planName_1");
           verify(planIndexes).dropIndex("planName_1");
           verify(planIndexes, never()).dropIndex("userId_1");

@@ -19,6 +19,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import com.titfitness.common.exception.ResourceNotFoundException;
+import com.titfitness.user.dto.ProfileUpdateRequest;
 import com.titfitness.user.dto.PublicUserResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,37 @@ public class UserService {
                     .with(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("_id")))
                     .with(pageable);
           return new PageImpl<>(mongoTemplate.find(query, User.class), pageable, total);
+     }
+
+     /** Changes only the fields present in the request; blank optional fields are cleared. */
+     public User updateProfile(String userId, ProfileUpdateRequest request) {
+          User user = getById(userId);
+          if (request.lastFirstName() != null) {
+               user.setLastFirstName(request.lastFirstName().trim());
+          }
+          if (request.userName() != null) {
+               user.setUserName(request.userName().trim());
+          }
+          if (request.birthDate() != null) {
+               user.setBirthDate(request.birthDate());
+          }
+          if (request.phone() != null) {
+               user.setPhone(blankToNull(request.phone()));
+          }
+          if (request.gender() != null) {
+               user.setGender(blankToNull(request.gender()));
+          }
+          if (request.address() != null) {
+               user.setAddress(blankToNull(request.address()));
+          }
+          if (request.avatar() != null) {
+               user.setAvatar(blankToNull(request.avatar()));
+          }
+          return userRepository.save(user);
+     }
+
+     private static String blankToNull(String value) {
+          return value.isBlank() ? null : value.trim();
      }
 
      /** Public profiles for many users in ONE query, keyed by user id (avoids N+1 lookups in lists). */
