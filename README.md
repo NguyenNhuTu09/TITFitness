@@ -1,216 +1,138 @@
-# TITFitness 
+# TITFitness
 
-TIT Fitness is an application that helps users share and learn how to create healthy dishes
+[![CI](https://github.com/NguyenNhuTu09/TITFitness/actions/workflows/ci.yml/badge.svg)](https://github.com/NguyenNhuTu09/TITFitness/actions/workflows/ci.yml)
 
-# Technology
-- Frontend: React 18, Vite, Tailwind CSS v4, TanStack Query
-- Backend: Spring Boot 
-- Database: MongoDB
-- Other: Cloudinary
+A meal and workout planner with calorie tracking, built with **Spring Boot 4** and **React 18**.
+Plan your week day by day, tick off what you ate and trained, and see calories in, out and remaining,
+your streak and your weight on one dashboard. The interface is in Vietnamese.
 
-### Quick start with Docker
+*Ứng dụng lên kế hoạch ăn uống và tập luyện theo tuần, tự tính calo nạp, đốt và còn lại.*
 
-Runs MongoDB, the API and the web app with one command. Needs [Docker](https://docs.docker.com/get-docker/) only.
+**Live demo:** _add the Render link here after deploying ([docs/deploy.md](docs/deploy.md))_ ·
+demo account `minhanh@titfitness.example` / `Demo@12345` (the free server sleeps when idle, so the first
+visit can take about a minute)
+
+![Dashboard](docs/screenshots/dashboard.webp)
+
+| Weekly plan board | Food and exercise library |
+|---|---|
+| ![Plan board with drag and drop](docs/screenshots/plan-board.webp) | ![Library with filters and detail panel](docs/screenshots/library.webp) |
+| **Create and edit form** | **Profile and weight** |
+| ![Three-step form with live preview](docs/screenshots/editor.webp) | ![Profile with weight chart](docs/screenshots/profile.webp) |
+| **Dark theme** | **Phone** |
+| ![Dashboard in dark theme](docs/screenshots/dashboard-dark.webp) | <img src="docs/screenshots/mobile.webp" alt="Dashboard on a phone" width="260"> |
+
+## Features
+
+- **Weekly plan board**: plans of any length split into weeks, meals and workouts per day, drag and drop
+  between days, quick add from the library, skip, notes and extra calories per day, duplicate a plan.
+- **Dashboard**: calories remaining today, eaten and burned, today's timeline with one-tap ticks, a 7-day chart
+  against the target, current streak and weight.
+- **Calorie target**: BMR (Mifflin–St Jeor) and TDEE from age, sex, height, weight and activity, adjusted for
+  the goal (lose, keep, gain), or a target you set yourself. Set during a three-step onboarding.
+- **Library**: Vietnamese dishes and exercises with full-text search, filters with live counts
+  (type, difficulty, calories, country), likes and saves, kept in the URL so a filtered view can be shared.
+- **Create and edit**: three-step forms with image upload (Cloudinary), reorderable steps with photos and a
+  live preview; only the author or an admin can edit.
+- **Profile**: personal info and avatar, body profile, weight log with a 30/90/365-day chart, posted, liked
+  and saved items.
+- **Accounts**: JWT access tokens with rotating refresh tokens, roles (User, Manager, Admin).
+- Light and dark theme, works on phones (bottom tab bar, bottom sheets), keyboard and screen reader labels.
+
+## Tech stack
+
+| | |
+|---|---|
+| Backend | Java 21, Spring Boot 4 (Web, Security, Validation, Data MongoDB, Actuator), JWT, springdoc OpenAPI, Cloudinary |
+| Frontend | React 18, Vite 8, React Router 7, TanStack Query 5, Tailwind CSS 4 with its own component kit, Recharts, dnd-kit, lucide icons |
+| Database | MongoDB 8 (Atlas in production), text indexes for search |
+| Tests | JUnit 5 + Testcontainers (real MongoDB), Vitest + Testing Library, Playwright end-to-end |
+| Delivery | GitHub Actions (backend, frontend, Docker images, end-to-end), Docker Compose, Render + Atlas |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React SPA] -- "REST /api/v1<br/>JWT access token" --> A[Spring Boot API]
+  A -- Spring Data --> M[(MongoDB)]
+  A -- image upload --> C[Cloudinary]
+  subgraph Render
+    S[Static site<br/>Vite build] 
+    A
+  end
+  S -. serves .-> B
+  M -.- Atlas[MongoDB Atlas]
+```
+
+- **API** (`backend/`): one package per feature (`auth`, `user`, `food`, `exercise`, `plan`, `stats`, `media`,
+  `seed`) with controller, service, repository and DTO records. Errors are RFC 9457 problem details, every
+  list is paged, and OpenAPI docs are at `/swagger-ui.html`.
+- **Plans**: a plan has one `DayPlan` per date with embedded `PlanItem`s (meal or workout, done or skipped);
+  daily calories are computed from the ticked items, so the dashboard and statistics always agree with the board.
+- **Web app** (`frontend/src/`): `features/` holds one folder per screen (dashboard, plans, library, editor,
+  profile, auth, onboarding), `ui/` the component kit, `layout/` the app shell, `api/` the Axios client with token
+  refresh and the TanStack Query hooks (optimistic updates for ticks, moves, likes).
+
+## Run it locally
+
+### With Docker (everything in one command)
+
+Needs [Docker](https://docs.docker.com/get-docker/) only.
 
 ```bash
 cp .env.example .env      # then set JWT_SECRET, e.g. openssl rand -base64 48
 docker compose up --build
+# demo data in the Docker database (wipes it first):
+docker compose run --rm backend --spring.profiles.active=seed --app.seed.confirm-wipe=true
 ```
 
 - App: http://localhost:3000 (nginx serves the React build and forwards `/api` to the backend)
 - API docs: http://localhost:3000/swagger-ui.html
-- Health check: http://localhost:8080/actuator/health
-
-Load demo data into the Docker database (wipes the app collections there, then exits):
-
-```bash
-docker compose run --rm backend --spring.profiles.active=seed --app.seed.confirm-wipe=true
-```
 
 Image uploads need a real `CLOUDINARY_URL` in `.env`; everything else works without it.
 `docker compose down -v` stops everything and deletes the Docker database.
 
-### Prerequisites
+### Without Docker
 
-Ensure you have the following installed:
-- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (for the frontend)
-- [Java JDK 21](https://adoptium.net/) (for the backend; Maven is bundled as `./mvnw`)
-- [MongoDB](https://www.mongodb.com/) (for the database)
-
-### Frontend
-
-1. Clone the repository:
-    ```bash
-    git clone https://github.com/NguyenNhuTu09/TITFitness.git
-    ```
-
-2. Navigate to the frontend directory:
-    ```bash
-    cd TITFitness/frontend
-    ```
-
-3. Install the dependencies:
-    ```bash
-    npm install
-    ```
-
-4. Optional: if the backend is not on `http://localhost:8080`, copy `.env.example` to `.env.local` and set `VITE_API_URL`.
-
-5. Check the code, run the tests and the production build:
-    ```bash
-    npm run lint
-    npm test
-    npm run build
-    ```
-
-### Backend
-
-1. Navigate to the backend directory:
-    ```bash
-    cd TITFitness/backend
-    ```
-
-2. Create `backend/.env` from `backend/.env.example` and fill in:
-    - `MONGODB_URI`, `MONGODB_DATABASE`
-    - `CLOUDINARY_URL`
-    - `JWT_SECRET`: at least 32 random bytes, e.g. `openssl rand -base64 48`
-    - `CORS_ALLOWED_ORIGINS`: defaults to `http://localhost:5173`
-
-3. If you are upgrading an existing database, run the migrations once (in order):
-    ```bash
-    mongosh "$MONGODB_URI" --file scripts/migrations/001-normalize-user-emails.js
-    mongosh "$MONGODB_URI" --file scripts/migrations/002-typed-dates-and-plan-status.js
-    ```
-
-4. Build and run the tests:
-    ```bash
-    ./mvnw clean verify
-    ```
-
-
-### Running the Backend
-
-1. Navigate to the backend directory:
-    ```bash
-    cd TITFitness/backend
-    ```
-
-2. Start the Spring Boot application:
-    ```bash
-    ./mvnw spring-boot:run
-    ```
-
-The backend will be running on:
-    ```url
-    http://localhost:8080
-    ```
-
-API documentation (Swagger UI) is at http://localhost:8080/swagger-ui.html.
-Log in with `POST /api/v1/auth/login`, then use **Authorize** with the returned `accessToken`.
-
-### Backend tests
+Needs Node.js 20.19+ or 22.12+, JDK 21 and a MongoDB (local or Atlas).
 
 ```bash
+# Backend: create backend/.env from backend/.env.example
+#   MONGODB_URI, MONGODB_DATABASE, CLOUDINARY_URL, JWT_SECRET (32+ random bytes), CORS_ALLOWED_ORIGINS
 cd backend
-./mvnw verify
-```
+./mvnw spring-boot:run                      # http://localhost:8080
 
-Unit tests need nothing else. The integration tests in `src/test/java/com/titfitness/it` start a real
-MongoDB 8 in Docker with [Testcontainers](https://testcontainers.com), so Docker must be running. They call the
-API over HTTP with real JWTs and cover the auth flow (register, login, refresh rotation, logout), foods and plans,
-including that one user cannot change or read another user's data.
-
-### Frontend tests
-
-```bash
+# Frontend (another terminal); set VITE_API_URL in .env.local if the API is not on :8080
 cd frontend
-npm test          # Vitest + Testing Library: helpers, the create/edit forms, login
-npm run e2e       # Playwright against the built app and a real backend with demo data
+npm install
+npm run dev                                 # http://localhost:5173
 ```
 
-The end-to-end tests need MongoDB and the backend running with the demo data; [frontend/e2e/README.md](frontend/e2e/README.md)
-has the steps. CI runs both on every pull request.
+Demo data, migrations from the old app and index handling: [docs/database.md](docs/database.md).
 
-### Database indexes
-
-The backend creates the indexes it needs at startup (`MongoIndexInitializer`), for example a unique index
-on `users.email`. It compares indexes by their keys and options, not by name, so indexes left by the old
-version of the app (such as `email_1`) are reused instead of failing startup with
-`IndexOptionsConflict ... Index already exists with a different name`. An old index on the same field with
-different options (e.g. not unique) is dropped and created again; documents are never touched.
-If a unique index cannot be created because of duplicate data, startup stops with a message naming the
-collection: fix the data (see `scripts/migrations`) or reset it with the demo data command below.
-Indexes that the current model does not declare at all (e.g. an old unique `planName_1` on `plans`) are left
-alone at startup but logged as a warning when they are unique; the demo data command below drops them.
-
-### Demo data (wipe and reseed)
-
-The `seed` profile is a one-off command that **deletes every document** in the app's collections
-(`users`, `foods`, `exercises`, `plans`, `dayplans`, `refresh_tokens`) of the database set in
-`backend/.env`, then loads fresh demo data and exits. Indexes the app declares are kept; leftover indexes from
-the old app that it does not declare (such as a unique `planName_1`) are dropped, since they can reject the
-demo data. It never runs on a normal start,
-and it refuses to run unless you also pass `app.seed.confirm-wipe=true`.
-
-What it creates:
-- 6 accounts (1 Admin, 1 Manager, 4 Users), all with the password `Demo@12345`
-  (change it with `--app.seed.demo-password=...`), e.g. `admin@titfitness.example`, `minhanh@titfitness.example`
-- 24 foods and 18 exercises with likes and saves
-- 2 plans per regular user (one in progress around today, one completed) with daily calorie logs
-
-Images are links, nothing is uploaded or committed: food photos from [TheMealDB](https://www.themealdb.com),
-exercise photos from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain),
-avatars from [DiceBear](https://www.dicebear.com). Old images already uploaded to Cloudinary are not touched.
-
-Before you run it, check that `MONGODB_URI` / `MONGODB_DATABASE` in `backend/.env` point at the database you
-want to reset, and export a backup if you might need the old data (MongoDB Compass: open each collection,
-then **Export Data**). Then, from `backend/`:
+## Tests
 
 ```bash
-# macOS / Linux / Git Bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=seed -Dspring-boot.run.arguments=--app.seed.confirm-wipe=true
+cd backend && ./mvnw verify        # unit + integration tests (Testcontainers starts MongoDB, needs Docker)
+cd frontend && npm test            # Vitest + Testing Library
+cd frontend && npm run e2e         # Playwright, against a running backend with demo data
 ```
 
-```powershell
-# Windows PowerShell
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=seed" "-Dspring-boot.run.arguments=--app.seed.confirm-wipe=true"
-```
+- Backend integration tests call the API over HTTP with real JWTs: the auth flow (register, login, refresh
+  rotation, logout), foods and exercises with search, filters and likes, plans and their items, profile,
+  statistics, and that one user cannot read or change another user's data.
+- Frontend tests cover the shared helpers, the create and edit forms and login.
+- End-to-end tests sign in, register and onboard, create, edit and delete a food, build a plan and tick a meal,
+  and check the phone layout; any console error fails a test. Steps: [frontend/e2e/README.md](frontend/e2e/README.md).
 
-The log ends with a summary of what was deleted and inserted. Refresh the database in MongoDB Compass to see
-the new documents, then start the backend normally (`./mvnw spring-boot:run`) and log in with a demo account.
-Running the command again resets the data again.
+GitHub Actions runs all of them, plus `docker compose build`, on every pull request.
 
-### Running the Frontend
+## Deploy
 
-1. Navigate to the frontend directory:
-    ```bash
-    cd TITFitness/frontend
-    ```
+[docs/deploy.md](docs/deploy.md) deploys the demo for free: the API as a Docker web service and the React app
+as a static site on Render (both described in [`render.yaml`](render.yaml)), and the data on MongoDB Atlas.
 
-2. Start the React application:
-    ```bash
-    npm run dev
-    ```
+## About
 
-3. Open your web browser and go to:
-    ```url
-    http://localhost:5173
-    ```
-
-The frontend talks to `/api/v1` with a short-lived JWT access token and refreshes it automatically
-with the rotating refresh token (see `frontend/src/api/client.js`).
-
-
-### Frontend structure
-
-The UI is moving page by page to a new design system built with Tailwind CSS v4:
-
-- `src/styles/index.css`: design tokens (colors, radius, shadow, light and dark theme) as CSS variables.
-  Components use the semantic names (`bg-surface`, `text-muted`, `bg-accent`), never raw colors.
-- `src/ui/`: the component kit (Button, Card, Chip, Field/Input/Select, Menu, Modal, Tabs, Skeleton,
-  Stat, StatusBadge, EmptyState, ErrorState, Avatar).
-- `src/layout/`: the app shell (labelled sidebar, top bar and bottom tab bar on phones, and an optional
-  right panel that a page fills with `<Aside>`).
-- `src/api/queries.js`: TanStack Query hooks and query keys; `src/api/queryClient.js` holds the defaults.
-- `src/features/`: redesigned pages (the food and exercise library so far). Older pages still use Bootstrap and SCSS until
-  they are rebuilt.
+TITFitness started as a third-year university project and has since been rebuilt step by step: a layered API
+with tests and CI, a new design system, and the features above.

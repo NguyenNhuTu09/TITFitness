@@ -1,5 +1,7 @@
 import { CalendarDays, ChartLine, Flame, UtensilsCrossed } from 'lucide-react'
+import { useEffect } from 'react'
 import { Logo } from '../../layout/Logo'
+import { wakeServer } from '../../lib/wakeServer'
 
 const FEATURES = [
   { icon: CalendarDays, text: 'Lên kế hoạch ăn uống và tập luyện theo tuần, kéo thả giữa các ngày' },
@@ -26,7 +28,9 @@ const Preview = () => (
 )
 
 /** Sign-in pages: the form on the right, what the app does on the left (wide screens only). */
-export const AuthLayout = ({ title, description, children, footer }) => (
+export const AuthLayout = ({ title, description, children, footer }) => {
+  useEffect(wakeServer, [])
+  return (
   <div className='grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]'>
     <aside className='relative hidden flex-col justify-between gap-10 overflow-hidden bg-[#121612] p-10 text-white lg:flex xl:p-14'>
       <Logo className='text-white' />
@@ -58,4 +62,5 @@ export const AuthLayout = ({ title, description, children, footer }) => (
       </div>
     </main>
   </div>
-)
+  )
+}
