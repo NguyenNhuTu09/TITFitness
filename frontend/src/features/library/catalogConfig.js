@@ -20,6 +20,10 @@ export const catalogConfig = {
     name: (item) => item.nameFood,
     image: (item) => item.imageFood,
     type: (item) => item.typeFood,
+    description: (item) => item.descFood,
+    // The headline number on a card: calories per person.
+    energy: (item) => Math.round(item.calo / (item.ration || 1)),
+    energyNote: 'mỗi người',
     facts: (item) => [
       { icon: Flame, label: `${item.calo} kcal` },
       { icon: Users, label: `${item.ration ?? 1} người` },
@@ -44,6 +48,8 @@ export const catalogConfig = {
     name: (item) => item.nameExer,
     image: (item) => item.imageExer,
     type: (item) => item.typeExer,
+    description: (item) => item.descExer,
+    energy: (item) => item.calo,
     facts: (item) => [
       { icon: Flame, label: `${item.calo} kcal` },
       { icon: Clock, label: `${item.time} phút` },

@@ -73,38 +73,47 @@ const AppShell = () => {
       <a href='#main' className='sr-only z-50 rounded-lg bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3'>
         Bỏ qua tới nội dung
       </a>
-      <div className='min-h-dvh bg-bg text-ink lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]'>
-        {/* Sidebar (large screens) */}
-        <aside className='sticky top-0 hidden h-dvh flex-col gap-6 border-r border-line bg-surface px-4 py-5 lg:flex'>
-          <Logo />
+      <div className='min-h-dvh bg-bg text-ink lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)]'>
+        {/* Sidebar: an icon rail on mid-size screens, labelled from xl up. */}
+        <aside className='sticky top-0 hidden h-dvh flex-col items-center gap-5 border-r border-line bg-surface px-3 py-5 lg:flex xl:items-stretch xl:px-4'>
+          <Logo compact className='xl:hidden' />
+          <Logo className='hidden px-1 xl:flex' />
           <Menu label='Tạo mới' items={createItems}
             trigger={(props) => (
-              <Button {...props} className='w-full justify-center'><Plus className='size-4' aria-hidden />Tạo mới</Button>
+              <Button {...props} size='icon' title='Tạo mới' className='xl:w-full xl:gap-2 xl:px-4'>
+                <Plus className='size-4' aria-hidden /><span className='sr-only xl:not-sr-only'>Tạo mới</span>
+              </Button>
             )} />
           <nav aria-label='Điều hướng chính' className='flex flex-col gap-1'>
+            <p className='mb-1 hidden px-3 text-[11px] font-semibold tracking-wider text-muted uppercase xl:block'>Menu</p>
             {items.map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to}
+              <NavLink key={to} to={to} title={label}
                 className={({ isActive }) => cn(
-                  'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium no-underline transition-colors',
-                  isActive ? 'bg-ink text-surface' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                  'flex size-10 items-center justify-center rounded-xl text-sm font-medium no-underline transition-colors',
+                  'xl:h-10 xl:w-full xl:justify-start xl:gap-3 xl:px-3',
+                  isActive ? 'bg-accent text-accent-ink shadow-card' : 'text-muted hover:bg-surface-2 hover:text-ink',
                 )}>
-                <Icon className='size-5' aria-hidden />
-                {label}
+                <Icon className='size-5 shrink-0' aria-hidden />
+                <span className='sr-only xl:not-sr-only'>{label}</span>
               </NavLink>
             ))}
           </nav>
-          <div className='mt-auto flex flex-col gap-3'>
-            <ThemeSwitch />
+          <div className='mt-auto flex flex-col items-center gap-3 xl:items-stretch'>
+            <div className='hidden xl:block'><ThemeSwitch /></div>
+            <Button variant='ghost' size='icon' className='xl:hidden' title={`Giao diện: ${nextTheme.label}`}
+              aria-label={`Đổi giao diện sang ${nextTheme.label}`} onClick={() => setTheme(nextTheme.value)}>
+              <nextTheme.icon className='size-5' aria-hidden />
+            </Button>
             <Menu label='Tài khoản' side='top' items={[accountItems[0], accountItems.at(-1)]}
               trigger={(props) => (
-                <button {...props} type='button'
-                  className='flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-surface-2'>
+                <button {...props} type='button' title={user.lastFirstName ?? user.userName}
+                  className='flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-surface-2 xl:w-full xl:border xl:border-line xl:p-2'>
                   <Avatar src={user.avatar} name={user.lastFirstName ?? user.userName} size='sm' />
-                  <span className='min-w-0 flex-1'>
+                  <span className='hidden min-w-0 flex-1 xl:block'>
                     <span className='block truncate text-sm font-semibold text-ink'>{user.lastFirstName ?? user.userName}</span>
                     <span className='block truncate text-xs text-muted'>{user.email}</span>
                   </span>
-                  <ChevronsUpDown className='size-4 text-muted' aria-hidden />
+                  <ChevronsUpDown className='hidden size-4 text-muted xl:block' aria-hidden />
                 </button>
               )} />
           </div>

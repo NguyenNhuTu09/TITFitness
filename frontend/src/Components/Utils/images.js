@@ -1,8 +1,6 @@
 // The original image files were removed from the repo to keep it light.
-// Brand images are served from Cloudinary; everything else uses a tiny inline SVG placeholder,
+// The logo is an inline SVG (src/layout/Logo.jsx); images without a source use a tiny inline SVG placeholder,
 // so the app never ships heavy files and never shows a broken image.
-
-export const LOGO_URL = 'https://res.cloudinary.com/dozs7ggs4/image/upload/v1702894592/LogoTHF_wldie6.png'
 
 const escapeXml = (text) =>
   String(text).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])
