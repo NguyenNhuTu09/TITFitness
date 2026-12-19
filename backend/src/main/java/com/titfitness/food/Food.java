@@ -10,6 +10,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
@@ -17,7 +18,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-@Document(collection = "foods")
+/** {@code language = "none"}: the text index does no stemming, which is English-only and wrong for Vietnamese. */
+@Document(collection = "foods", language = "none")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,6 +33,7 @@ public class Food {
      @Field("userID")
      private String userId;
 
+     @TextIndexed(weight = 3)
      private String nameFood;
 
      @Indexed
@@ -40,11 +43,15 @@ public class Food {
      private String support;
      private Integer ration;
      private Integer calo;
+     @TextIndexed
      private String mainMaterial;
      private String auxiliaryMaterials;
      private String additives;
      private String cookingMethod;
+     @TextIndexed
      private String descFood;
+
+     @Indexed
      private String country;
      private List<PreparationMethod> preparationMethods = new ArrayList<>();
 

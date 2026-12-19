@@ -35,7 +35,7 @@ class FoodIntegrationTest extends IntegrationTest {
           mockMvc.perform(json(post("/api/v1/foods"), PHO)).andExpect(status().isUnauthorized());
           String id = create(author, PHO);
 
-          mockMvc.perform(get("/api/v1/foods")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+          mockMvc.perform(get("/api/v1/foods")).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(1)));
           mockMvc.perform(get("/api/v1/foods/" + id))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.nameFood").value("Phở bò"))
@@ -77,17 +77,6 @@ class FoodIntegrationTest extends IntegrationTest {
           mockMvc.perform(as(otherUser, delete("/api/v1/foods/" + id + "/like")))
                     .andExpect(jsonPath("$.likeCount").value(1))
                     .andExpect(jsonPath("$.liked").value(false));
-     }
-
-     @Test
-     void searchFindsFoodsByPartOfTheName() throws Exception {
-          create(author, PHO);
-          create(author, PHO.replace("Phở bò", "Bún chả"));
-
-          mockMvc.perform(get("/api/v1/foods/search").param("name", "bún"))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(1)))
-                    .andExpect(jsonPath("$[0].nameFood").value("Bún chả"));
      }
 
      private String create(Tokens tokens, String body) throws Exception {

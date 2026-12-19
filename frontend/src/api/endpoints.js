@@ -2,6 +2,19 @@ import { api } from './client'
 
 const data = (request) => request.then((response) => response.data)
 
+/**
+ * Loads every page of a paged list endpoint and returns the items.
+ * For the current screens, which still filter on the client; new screens should request one page at a time.
+ */
+const allPages = async (path, params = {}) => {
+  const items = []
+  for (let page = 0; ; page += 1) {
+    const result = await data(api.get(path, { params: { ...params, page, size: 100 } }))
+    items.push(...result.items)
+    if (!result.hasNext) return items
+  }
+}
+
 export const authApi = {
   login: (credentials) => data(api.post('/auth/login', credentials)),
   register: (body) => data(api.post('/auth/register', body)),
@@ -14,8 +27,11 @@ export const userApi = {
 }
 
 export const foodApi = {
-  findAll: () => data(api.get('/foods')),
-  search: (name) => data(api.get('/foods/search', { params: { name } })),
+  /** One page: { items, page, size, totalItems, totalPages, hasNext }. Params: q, type, country, minCalo, maxCalo, author, sort, page, size. */
+  find: (params) => data(api.get('/foods', { params })),
+  findAll: () => allPages('/foods'),
+  /** Whole-word search in name, ingredients and description; accents optional ("pho" finds "Phở"). */
+  search: (q) => data(api.get('/foods', { params: { q, size: 10 } })).then((page) => page.items),
   findById: (id) => data(api.get(`/foods/${id}`)),
   create: (body) => data(api.post('/foods', body)),
   update: (id, body) => data(api.put(`/foods/${id}`, body)),
@@ -25,7 +41,9 @@ export const foodApi = {
 }
 
 export const exerciseApi = {
-  findAll: () => data(api.get('/exercises')),
+  /** One page. Params: q, type, difficulty, minCalo, maxCalo, maxTime, author, sort, page, size. */
+  find: (params) => data(api.get('/exercises', { params })),
+  findAll: () => allPages('/exercises'),
   findById: (id) => data(api.get(`/exercises/${id}`)),
 }
 

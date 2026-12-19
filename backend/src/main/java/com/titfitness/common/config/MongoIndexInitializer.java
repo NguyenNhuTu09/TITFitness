@@ -102,7 +102,7 @@ public class MongoIndexInitializer implements SmartInitializingSingleton {
           return existingIndexes.stream()
                     .filter(index -> !"_id_".equals(index.getString("name")))
                     .filter(index -> {
-                         Document keys = index.get("key", Document.class);
+                         Document keys = keysOf(index);
                          return keys == null || declared.stream().noneMatch(d -> sameKeys(d.getIndexKeys(), keys));
                     })
                     .toList();
@@ -159,7 +159,7 @@ public class MongoIndexInitializer implements SmartInitializingSingleton {
      /** Decides what to do by comparing keys and options, never names. */
      static Plan plan(IndexDefinition wanted, List<Document> existingIndexes) {
           for (Document existing : existingIndexes) {
-               Document keys = existing.get("key", Document.class);
+               Document keys = keysOf(existing);
                if (keys != null && sameKeys(wanted.getIndexKeys(), keys)) {
                     String name = existing.getString("name");
                     return sameOptions(wanted.getIndexOptions(), existing)
@@ -170,10 +170,40 @@ public class MongoIndexInitializer implements SmartInitializingSingleton {
           return new Plan(Action.CREATE, null);
      }
 
-     /** Same fields in the same order with the same direction/type; 1 and 1.0 count as equal. */
+     /**
+      * The keys of an existing index as they were declared. MongoDB stores a text index as
+      * {@code {_fts: "text", _ftsx: 1}} and keeps the indexed fields in {@code weights}; this turns it back into
+      * {@code {field: "text", ...}} so it can be compared with a declared text index.
+      */
+     static Document keysOf(Document existingIndex) {
+          Document keys = existingIndex.get("key", Document.class);
+          if (keys == null || !keys.containsKey("_fts")) {
+               return keys;
+          }
+          Document declared = new Document();
+          keys.forEach((field, value) -> {
+               if (!"_fts".equals(field) && !"_ftsx".equals(field)) {
+                    declared.put(field, value);
+               }
+          });
+          Document weights = existingIndex.get("weights", Document.class);
+          if (weights != null) {
+               weights.keySet().forEach(field -> declared.put(field, "text"));
+          }
+          return declared;
+     }
+
+     /**
+      * Same fields in the same order with the same direction/type; 1 and 1.0 count as equal. Text fields are
+      * compared as a set, because MongoDB does not keep their declared order.
+      */
      static boolean sameKeys(Document a, Document b) {
           if (a.size() != b.size()) {
                return false;
+          }
+          if (a.containsValue("text") || b.containsValue("text")) {
+               return a.entrySet().equals(b.entrySet()) || textKeys(a).equals(textKeys(b))
+                         && sameKeys(withoutText(a), withoutText(b));
           }
           var left = new ArrayList<>(a.entrySet());
           var right = new ArrayList<>(b.entrySet());
@@ -187,10 +217,49 @@ public class MongoIndexInitializer implements SmartInitializingSingleton {
           return true;
      }
 
+     private static java.util.Set<String> textKeys(Document keys) {
+          java.util.Set<String> fields = new java.util.TreeSet<>();
+          keys.forEach((field, value) -> {
+               if ("text".equals(value)) {
+                    fields.add(field);
+               }
+          });
+          return fields;
+     }
+
+     private static Document withoutText(Document keys) {
+          Document rest = new Document();
+          keys.forEach((field, value) -> {
+               if (!"text".equals(value)) {
+                    rest.put(field, value);
+               }
+          });
+          return rest;
+     }
+
+     /** Unique, sparse and TTL must match; for a text index the field weights and language too. */
      static boolean sameOptions(Document wanted, Document existing) {
+          if (wanted.containsKey("weights") || existing.containsKey("weights")) {
+               if (!sameWeights(wanted.get("weights", Document.class), existing.get("weights", Document.class))
+                         || !Objects.equals(wanted.getString("default_language"), existing.getString("default_language"))) {
+                    return false;
+               }
+          }
           return flag(wanted, "unique") == flag(existing, "unique")
                     && flag(wanted, "sparse") == flag(existing, "sparse")
                     && sameValue(wanted.get("expireAfterSeconds"), existing.get("expireAfterSeconds"));
+     }
+
+     /**
+      * Weights by field. Spring Data only lists fields whose weight is not the default 1, while MongoDB lists them
+      * all, so a missing field counts as weight 1. (Which fields are indexed is compared by {@link #sameKeys}.)
+      */
+     private static boolean sameWeights(Document wanted, Document existing) {
+          Document w = wanted == null ? new Document() : wanted;
+          Document e = existing == null ? new Document() : existing;
+          java.util.Set<String> fields = new java.util.HashSet<>(w.keySet());
+          fields.addAll(e.keySet());
+          return fields.stream().allMatch(field -> sameValue(w.getOrDefault(field, 1), e.getOrDefault(field, 1)));
      }
 
      private static boolean flag(Document document, String key) {

@@ -2,11 +2,19 @@ package com.titfitness.user;
 
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 
 import org.springframework.stereotype.Service;
 
@@ -20,14 +28,31 @@ import lombok.RequiredArgsConstructor;
 public class UserService {
 
      private final UserRepository userRepository;
+     private final MongoTemplate mongoTemplate;
 
      public User getById(String id) {
           return userRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("User " + id + " not found"));
      }
 
-     public List<User> findAll() {
-          return userRepository.findAll();
+     /**
+      * Accounts, newest first. {@code q} matches part of the name, user name or email, ignoring case; it is
+      * quoted, so it can never act as a regular expression.
+      */
+     public Page<User> find(String q, Pageable pageable) {
+          Criteria criteria = new Criteria();
+          if (q != null && !q.isBlank()) {
+               String pattern = Pattern.quote(q.trim());
+               criteria.orOperator(
+                         Criteria.where("lastFirstName").regex(pattern, "i"),
+                         Criteria.where("userName").regex(pattern, "i"),
+                         Criteria.where("email").regex(pattern, "i"));
+          }
+          long total = mongoTemplate.count(Query.query(criteria), User.class);
+          Query query = Query.query(criteria)
+                    .with(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("_id")))
+                    .with(pageable);
+          return new PageImpl<>(mongoTemplate.find(query, User.class), pageable, total);
      }
 
      /** Public profiles for many users in ONE query, keyed by user id (avoids N+1 lookups in lists). */
