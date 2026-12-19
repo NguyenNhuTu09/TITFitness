@@ -26,11 +26,13 @@ export const Field = ({ label, hint, error, className, children }) => {
   )
 }
 
-export const Input = ({ className, icon: Icon, ...props }) =>
-  Icon ? (
+/** A text input. `icon` shows an icon at the start; `end` puts a small button or label at the end. */
+export const Input = ({ className, icon: Icon, end, ...props }) =>
+  Icon || end ? (
     <div className={cn('relative', className)}>
-      <Icon className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted' aria-hidden />
-      <input {...props} className={cn(control, 'h-10 pr-3 pl-9')} />
+      {Icon && <Icon className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted' aria-hidden />}
+      <input {...props} className={cn(control, 'h-10', Icon ? 'pl-9' : 'pl-3', end ? 'pr-11' : 'pr-3')} />
+      {end && <div className='absolute top-1/2 right-1 -translate-y-1/2'>{end}</div>}
     </div>
   ) : (
     <input {...props} className={cn(control, 'h-10 px-3', className)} />

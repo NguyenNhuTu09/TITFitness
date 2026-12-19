@@ -75,8 +75,9 @@ export const errorMessage = (error, fallback = 'Đã có lỗi xảy ra, vui lò
       .map(([field, message]) => `${field}: ${message}`)
       .join('\n')
   }
-  if (problem?.detail) return problem.detail
+  // The server's 401 text is English; on the login form it can only mean wrong credentials.
   if (error?.response?.status === 401) return 'Email hoặc mật khẩu không đúng'
+  if (problem?.detail) return problem.detail
   if (!error?.response) return 'Không kết nối được tới máy chủ'
   return fallback
 }
