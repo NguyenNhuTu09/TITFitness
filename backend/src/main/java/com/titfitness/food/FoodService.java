@@ -1,9 +1,11 @@
 package com.titfitness.food;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -12,6 +14,11 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import com.titfitness.common.exception.ResourceNotFoundException;
+import com.titfitness.common.web.CatalogFilters;
+import com.titfitness.common.web.CatalogSearch;
+import com.titfitness.common.web.CatalogSort;
+import com.titfitness.common.web.PageResponse;
+import com.titfitness.food.dto.FoodFilter;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.food.dto.FoodRequest;
 import com.titfitness.food.dto.FoodResponse;
@@ -25,18 +32,27 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class FoodService {
 
-     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
-
      private final FoodRepository foodRepository;
      private final MongoTemplate mongoTemplate;
      private final UserService userService;
 
-     public List<FoodResponse> findAll() {
-          return toResponses(foodRepository.findAll(NEWEST_FIRST));
-     }
-
-     public List<FoodResponse> search(String name) {
-          return toResponses(foodRepository.findByNameFoodContainingIgnoreCase(name.trim(), NEWEST_FIRST));
+     /** One page of foods that match every given filter; {@code null} filters are ignored. */
+     public PageResponse<FoodResponse> find(FoodFilter filter, String sort, Pageable pageable) {
+          List<Criteria> criteria = new ArrayList<>();
+          if (filter.type() != null) {
+               criteria.add(Criteria.where("typeFood").is(filter.type()));
+          }
+          if (filter.country() != null) {
+               criteria.add(Criteria.where("country").is(filter.country()));
+          }
+          if (filter.authorId() != null) {
+               criteria.add(Criteria.where("userID").is(filter.authorId()));
+          }
+          CatalogFilters.calorieRange(filter.minCalo(), filter.maxCalo()).ifPresent(criteria::add);
+          boolean hasText = filter.q() != null;
+          Page<Food> page = CatalogSearch.find(mongoTemplate, Food.class, criteria, filter.q(),
+                    CatalogSort.parse(sort, hasText), "nameFood", pageable);
+          return PageResponse.from(page, this::toResponses);
      }
 
      public FoodResponse findById(String id) {

@@ -1,13 +1,22 @@
 package com.titfitness.exercise;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Service;
 
 import com.titfitness.common.exception.ResourceNotFoundException;
 import com.titfitness.common.security.CurrentUser;
+import com.titfitness.common.web.CatalogFilters;
+import com.titfitness.common.web.CatalogSearch;
+import com.titfitness.common.web.CatalogSort;
+import com.titfitness.common.web.PageResponse;
+import com.titfitness.exercise.dto.ExerciseFilter;
 import com.titfitness.exercise.dto.ExerciseRequest;
 import com.titfitness.exercise.dto.ExerciseResponse;
 import com.titfitness.user.UserService;
@@ -19,13 +28,30 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ExerciseService {
 
-     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "createdAt");
-
      private final ExerciseRepository exerciseRepository;
      private final UserService userService;
+     private final MongoTemplate mongoTemplate;
 
-     public List<ExerciseResponse> findAll() {
-          return toResponses(exerciseRepository.findAll(NEWEST_FIRST));
+     /** One page of exercises that match every given filter; {@code null} filters are ignored. */
+     public PageResponse<ExerciseResponse> find(ExerciseFilter filter, String sort, Pageable pageable) {
+          List<Criteria> criteria = new ArrayList<>();
+          if (filter.type() != null) {
+               criteria.add(Criteria.where("typeExer").is(filter.type()));
+          }
+          if (filter.difficulty() != null) {
+               criteria.add(Criteria.where("difficulty").is(filter.difficulty()));
+          }
+          if (filter.maxTime() != null) {
+               criteria.add(Criteria.where("time").lte(filter.maxTime()));
+          }
+          if (filter.authorId() != null) {
+               criteria.add(Criteria.where("userID").is(filter.authorId()));
+          }
+          CatalogFilters.calorieRange(filter.minCalo(), filter.maxCalo()).ifPresent(criteria::add);
+          boolean hasText = filter.q() != null;
+          Page<Exercise> page = CatalogSearch.find(mongoTemplate, Exercise.class, criteria, filter.q(),
+                    CatalogSort.parse(sort, hasText), "nameExer", pageable);
+          return PageResponse.from(page, this::toResponses);
      }
 
      public ExerciseResponse findById(String id) {

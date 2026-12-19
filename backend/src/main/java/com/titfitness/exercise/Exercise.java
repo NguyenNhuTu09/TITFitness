@@ -10,6 +10,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
@@ -17,7 +18,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-@Document(collection = "exercises")
+/** {@code language = "none"}: the text index does no stemming, which is English-only and wrong for Vietnamese. */
+@Document(collection = "exercises", language = "none")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,6 +33,7 @@ public class Exercise {
      @Field("userID")
      private String userId;
 
+     @TextIndexed(weight = 3)
      private String nameExer;
 
      @Indexed
@@ -42,8 +45,10 @@ public class Exercise {
      private Integer calo;
      /** Duration in minutes. */
      private Integer time;
+     @Indexed
      private String difficulty;
      private String targetAudience;
+     @TextIndexed
      private String descExer;
      private List<Processing> processing = new ArrayList<>();
      private Set<String> likes = new LinkedHashSet<>();
