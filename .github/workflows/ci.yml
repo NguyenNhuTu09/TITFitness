@@ -45,3 +45,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images from docker-compose.yml
+        run: docker compose build
+        env:
+          JWT_SECRET: ci-only-placeholder-secret-not-used-at-build-time
