@@ -87,6 +87,13 @@ export const planApi = {
   removeItem: (planId, dayId, itemId) => data(api.delete(`/plans/${planId}/days/${dayId}/items/${itemId}`)),
 }
 
+export const statsApi = {
+  /** Today's calories, items to do (with planId/dayId to tick them), next item, remaining calories and streak. */
+  today: () => data(api.get('/users/me/stats/today')),
+  /** One entry per day plus a summary; dates as YYYY-MM-DD, default the last 7 days, at most 366 days. */
+  range: (from, to) => data(api.get('/users/me/stats', { params: { from, to } })),
+}
+
 export const mediaApi = {
   /** Uploads an image (JPEG, PNG or WebP, max 5 MB) and returns its URL. */
   uploadImage: async (file) => {

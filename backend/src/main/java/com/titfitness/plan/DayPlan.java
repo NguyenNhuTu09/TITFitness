@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -18,6 +19,8 @@ import lombok.Setter;
 
 /** One day of a {@link Plan}: planned meals and workouts, extra calories typed by the user, and a note. */
 @Document(collection = "dayplans")
+/** Days of several plans by date range, for the stats endpoints. */
+@CompoundIndex(name = "plan_date", def = "{'planID': 1, 'date': 1}")
 @Getter
 @Setter
 @NoArgsConstructor

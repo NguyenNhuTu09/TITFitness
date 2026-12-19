@@ -47,7 +47,9 @@ class MongoIndexInitializerEntitiesTest {
                     && Boolean.TRUE.equals(index.getIndexOptions().get("unique"))));
           verify(otherIndexes).createIndex(argThat(index -> index.getIndexKeys().containsKey("expiresAt")
                     && index.getIndexOptions().get("expireAfterSeconds") != null));
-          verify(otherIndexes).createIndex(argThat(index -> index.getIndexKeys().containsKey("planID")));
+          verify(otherIndexes).createIndex(argThat(index -> index.getIndexKeys().equals(new Document("planID", 1))));
+          verify(otherIndexes).createIndex(argThat(index -> index.getIndexKeys()
+                    .equals(new Document("planID", 1).append("date", 1))));
      }
 
      @Test
