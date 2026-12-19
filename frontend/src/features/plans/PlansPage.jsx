@@ -6,7 +6,7 @@ import { errorMessage } from '../../api/client'
 import { useMyPlans } from '../../api/queries'
 import { PageHeader } from '../../layout/PageHeader'
 import { Button, Card, EmptyState, ErrorState, Skeleton, Tabs } from '../../ui'
-import { planPhase } from './planDates'
+import { planPhase } from '../../lib/dates'
 import { PlanCard } from './PlanCard'
 import { PlanFormModal } from './PlanFormModal'
 

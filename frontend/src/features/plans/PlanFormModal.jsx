@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { useCreatePlan, useUpdatePlan } from '../../api/queries'
 import { Button, Chip, Field, Input, Modal, Textarea } from '../../ui'
-import { addDays, daysBetween, todayIso } from './planDates'
+import { addDays, daysBetween, todayIso } from '../../lib/dates'
 import { DURATIONS } from './planLabels'
 
 const MAX_DAYS = 366

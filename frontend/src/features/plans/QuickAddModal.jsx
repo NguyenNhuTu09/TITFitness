@@ -7,7 +7,7 @@ import { fallbackTo } from '../../Components/Utils/images'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { MEAL_TYPES, catalogConfig } from '../library/catalogConfig'
 import { Button, Field, Input, Modal, Select, Skeleton, TabPanel, Tabs, cn, useToast } from '../../ui'
-import { shortDate, weekday } from './planDates'
+import { shortDate, weekday } from '../../lib/dates'
 
 const KINDS = [
   { value: 'food', label: 'Món ăn' },

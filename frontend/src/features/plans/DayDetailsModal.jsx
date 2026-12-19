@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { useUpdatePlanDay } from '../../api/queries'
 import { Button, Field, Input, Modal, Textarea } from '../../ui'
-import { shortDate, weekday } from './planDates'
+import { shortDate, weekday } from '../../lib/dates'
 
 const DayForm = ({ planId, day, onClose }) => {
   const update = useUpdatePlanDay()

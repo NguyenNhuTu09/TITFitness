@@ -19,7 +19,7 @@ const PlanLink = () => {
   return <Navigate to={`/app/plans/${id}`} replace />
 }
 const CreateFood = lazy(() => import('./Components/CreateFood/CreateFood'))
-const Home = lazy(() => import('./Pages/Home/Home'))
+const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 const User = lazy(() => import('./Pages/User/User'))
 const Discover = lazy(() => import('./Components/Discover/Discover'))
 const SearchUser = lazy(() => import('./Components/SearchUser/SearchUser'))
@@ -38,7 +38,7 @@ const App = () => (
         <Route element={<ProtectedRoute />}>
           <Route path='app' element={<AppShell />}>
             <Route index element={<Navigate to='home' replace />} />
-            <Route path='home' element={<Home />} />
+            <Route path='home' element={<DashboardPage />} />
             <Route path='discover' element={<Discover />} />
             <Route path='menu' element={<LibraryPage key='food' config={catalogConfig.food} />} />
             <Route path='menu/:id' element={<FoodLink />} />
