@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.titfitness.food.Food;
 import com.titfitness.plan.DayPlan;
+import com.titfitness.plan.PlanItem;
+import com.titfitness.plan.dto.DayPlanResponse;
 import com.titfitness.plan.Plan;
 import com.titfitness.plan.PlanStatus;
 import com.titfitness.user.Role;
@@ -61,10 +63,15 @@ class DemoDataFactoryTest {
                assertThat(days.getFirst().getDayName()).isEqualTo("Ngày thứ 1");
                assertThat(days.getFirst().getDate()).isEqualTo(plan.getDayStart());
           });
-          assertThat(data.dayPlans()).filteredOn(day -> !day.getDate().isBefore(TODAY))
-                    .allSatisfy(day -> assertThat(day.getCaloIn()).isZero());
+          assertThat(data.dayPlans()).allSatisfy(day -> assertThat(day.getItems()).hasSizeBetween(3, 4)
+                    .allSatisfy(item -> assertThat(item.getCalories()).isNotNull()));
+          assertThat(data.dayPlans()).filteredOn(day -> day.getDate().isAfter(TODAY))
+                    .allSatisfy(day -> {
+                         assertThat(day.getItems()).noneMatch(PlanItem::isDone);
+                         assertThat(DayPlanResponse.from(day).caloIn()).isZero();
+                    });
           assertThat(data.dayPlans()).filteredOn(day -> day.getDate().isBefore(TODAY))
-                    .allSatisfy(day -> assertThat(day.getCaloIn()).isPositive());
+                    .allSatisfy(day -> assertThat(DayPlanResponse.from(day).caloIn()).isPositive());
           assertThat(data.plans()).extracting(Plan::getStatus)
                     .contains(PlanStatus.IN_PROGRESS, PlanStatus.COMPLETED);
      }

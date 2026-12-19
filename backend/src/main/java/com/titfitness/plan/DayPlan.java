@@ -2,6 +2,8 @@ package com.titfitness.plan;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
@@ -14,7 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** One day of a {@link Plan}: calories in (food) and out (exercise), plus a note. */
+/** One day of a {@link Plan}: planned meals and workouts, extra calories typed by the user, and a note. */
 @Document(collection = "dayplans")
 @Getter
 @Setter
@@ -32,8 +34,20 @@ public class DayPlan {
      private String dayName;
      private LocalDate date;
      private String note;
-     private Integer caloIn = 0;
-     private Integer caloOut = 0;
+
+     /** Meals and workouts planned for the day. Changed with atomic $push / $pull / positional $set updates. */
+     private List<PlanItem> items = new ArrayList<>();
+
+     /**
+      * Calories eaten outside the planned items, typed by the user. Stored as "caloIn" because that is where the
+      * old app kept the whole day's total, so existing days keep their numbers without a data migration.
+      */
+     @Field("caloIn")
+     private Integer extraCaloIn = 0;
+
+     /** Calories burned outside the planned items; stored as "caloOut" (see {@link #extraCaloIn}). */
+     @Field("caloOut")
+     private Integer extraCaloOut = 0;
 
      @CreatedDate
      private Instant createdAt;

@@ -72,9 +72,19 @@ export const planApi = {
   findMine: () => data(api.get('/plans')),
   findById: (id) => data(api.get(`/plans/${id}`)),
   create: (body) => data(api.post('/plans', body)),
+  /** Changes name, description or status; fields left out stay as they are. */
+  update: (id, body) => data(api.patch(`/plans/${id}`, body)),
+  /** Copies a plan with its items (not ticked) to start on another date: body { dayStart, planName? }. */
+  duplicate: (id, body) => data(api.post(`/plans/${id}/duplicate`, body)),
   remove: (id) => api.delete(`/plans/${id}`),
   findDays: (id) => data(api.get(`/plans/${id}/days`)),
+  /** Note and extra calories (extraCaloIn, extraCaloOut) of a day; returns the day. */
   updateDay: (planId, dayId, body) => data(api.put(`/plans/${planId}/days/${dayId}`, body)),
+  /** Adds a meal ({ kind: 'MEAL', refId: foodId, mealType, servings }) or a workout ({ kind: 'WORKOUT', refId, minutes }); returns the day. */
+  addItem: (planId, dayId, body) => data(api.post(`/plans/${planId}/days/${dayId}/items`, body)),
+  /** Ticks (done), changes amounts or time, or moves the item to another day (dayId); returns the day. */
+  updateItem: (planId, dayId, itemId, body) => data(api.patch(`/plans/${planId}/days/${dayId}/items/${itemId}`, body)),
+  removeItem: (planId, dayId, itemId) => data(api.delete(`/plans/${planId}/days/${dayId}/items/${itemId}`)),
 }
 
 export const mediaApi = {
