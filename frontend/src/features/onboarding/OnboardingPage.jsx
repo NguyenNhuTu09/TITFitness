@@ -8,20 +8,9 @@ import { useAuth } from '../../Context/useAuth'
 import { Logo } from '../../layout/Logo'
 import { formatNumber } from '../../lib/format'
 import { ACTIVITY, GENDERS, GOALS } from './bodyOptions'
-import { Button, ChoiceCards, Field, Input, Skeleton, cn } from '../../ui'
+import { Button, ChoiceCards, Field, Input, Skeleton, Stepper } from '../../ui'
 
 const STEPS = ['Về bạn', 'Vận động', 'Mục tiêu']
-
-const Stepper = ({ step }) => (
-  <ol className='grid list-none grid-cols-3 gap-2 pl-0' aria-label='Các bước'>
-    {STEPS.map((label, index) => (
-      <li key={label} aria-current={index === step ? 'step' : undefined} className='flex flex-col gap-1.5'>
-        <span className={cn('h-1.5 rounded-full', index <= step ? 'bg-accent-strong' : 'bg-surface-2')} />
-        <span className={cn('text-xs font-medium', index === step ? 'text-ink' : 'text-muted')}>{index + 1}. {label}</span>
-      </li>
-    ))}
-  </ol>
-)
 
 /** The last screen: what the app worked out from the answers. */
 const Result = () => {
@@ -123,7 +112,7 @@ const OnboardingPage = () => {
           </>
         ) : (
           <form onSubmit={next} className='flex flex-col gap-6'>
-            <Stepper step={step} />
+            <Stepper steps={STEPS} step={step} />
             <div>
               <h1 className='text-2xl font-semibold tracking-tight text-ink sm:text-3xl'>
                 {['Cho mình biết về bạn', 'Bạn vận động thế nào?', 'Mục tiêu của bạn là gì?'][step]}

@@ -66,6 +66,8 @@ export const exerciseApi = {
   /** Counts for the filter chips: { total, types, difficulties, calories }. Same params as find, without paging. */
   facets: (params) => data(api.get('/exercises/facets', { params })),
   findById: (id) => data(api.get(`/exercises/${id}`)),
+  create: (body) => data(api.post('/exercises', body)),
+  update: (id, body) => data(api.put(`/exercises/${id}`, body)),
   remove: (id) => api.delete(`/exercises/${id}`),
   like: (id) => data(api.put(`/exercises/${id}/like`)),
   unlike: (id) => data(api.delete(`/exercises/${id}/like`)),

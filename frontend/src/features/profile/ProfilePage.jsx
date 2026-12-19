@@ -50,7 +50,7 @@ const ProfilePage = () => {
             empty={(config) => (own ? {
               title: `Bạn chưa đăng ${config.noun} nào`,
               description: `Chia sẻ ${config.noun} của bạn để mọi người thêm vào kế hoạch.`,
-              action: config.kind === 'food' ? <Button as={Link} to='/app/user/createfood' size='sm'>Đăng món ăn</Button> : null,
+              action: <Button as={Link} to={`${config.path}/new`} size='sm'>{config.kind === 'food' ? 'Đăng món ăn' : 'Đăng bài tập'}</Button>,
             } : { title: `${profile.lastFirstName ?? profile.userName} chưa đăng ${config.noun} nào` })} />
         )}
         {tab === 'liked' && (

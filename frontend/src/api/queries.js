@@ -127,6 +127,19 @@ export const useReaction = (kind) => {
   })
 }
 
+/** Creates (no id) or replaces a food or exercise: mutate({ id?, body }); returns the saved item. */
+export const useSaveCatalogItem = (kind) => {
+  const queryClient = useQueryClient()
+  const { api, keys: catalogKeys } = catalogs[kind]
+  return useMutation({
+    mutationFn: ({ id, body }) => (id ? api.update(id, body) : api.create(body)),
+    onSuccess: (item) => {
+      queryClient.setQueryData(catalogKeys.detail(item.id), item)
+      queryClient.invalidateQueries({ queryKey: catalogKeys.all, predicate: (query) => query.queryKey[1] !== 'detail' })
+    },
+  })
+}
+
 /** Deletes a food or exercise and refreshes the lists and counts. */
 export const useDeleteCatalogItem = (kind) => {
   const queryClient = useQueryClient()
