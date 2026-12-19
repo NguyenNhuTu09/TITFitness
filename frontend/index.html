@@ -5,10 +5,18 @@
     <link rel="icon" type="image/png" href="https://res.cloudinary.com/dozs7ggs4/image/upload/v1702894592/LogoTHF_wldie6.png" sizes="64x64" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TITFitness</title>
+    <script>
+      // Apply the saved theme before the first paint (see src/theme/ThemeProvider.jsx).
+      try {
+        const theme = localStorage.getItem('tf-theme') ?? 'system'
+        const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+      } catch { /* storage blocked: keep light */ }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter&family=Lexend&family=Nunito&family=Roboto+Condensed&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Lexend&family=Nunito&family=Roboto+Condensed&display=swap" rel="stylesheet" />
     <link href="https://fonts.cdnfonts.com/css/gilroy-bold" rel="stylesheet" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
   </head>

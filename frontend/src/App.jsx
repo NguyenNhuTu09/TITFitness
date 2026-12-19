@@ -1,8 +1,7 @@
 import { Suspense, lazy } from 'react'
-import './App.css'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
-import Navbar from './Components/Common/Navbar/Navbar'
+import AppShell from './layout/AppShell'
 import ProtectedRoute from './Components/Common/ProtectedRoute'
 import Loading from './Components/Common/Loading'
 import Login from './Pages/Login/Login'
@@ -16,10 +15,10 @@ const Menu = lazy(() => import('./Pages/Menu/Menu'))
 const SearchUser = lazy(() => import('./Components/SearchUser/SearchUser'))
 const CreatePlan = lazy(() => import('./Components/CreatePlan/CreatePlan'))
 const CreatePlanTwo = lazy(() => import('./Components/CreatePlanTwo/CreatePlanTwo'))
+const ExercisesPage = lazy(() => import('./features/exercises/ExercisesPage'))
 
 const App = () => (
-  <div className='App'>
-    <BrowserRouter>
+  <BrowserRouter>
       <Suspense fallback={<Loading />}>
       <Routes>
         <Route index element={<Navigate to='/app/home' replace />} />
@@ -27,12 +26,13 @@ const App = () => (
         <Route path='login' element={<Login />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path='app' element={<Navbar />}>
+          <Route path='app' element={<AppShell />}>
             <Route index element={<Navigate to='home' replace />} />
             <Route path='home' element={<Home />} />
             <Route path='discover' element={<Discover />} />
             <Route path='menu' element={<Menu />} />
             <Route path='menu/:id' element={<DetailFood />} />
+            <Route path='exercises' element={<ExercisesPage />} />
             <Route path='user/:id' element={<User />} />
             <Route path='user/createfood' element={<CreateFood />} />
             <Route path='user/plan' element={<CreatePlan />} />
@@ -44,7 +44,6 @@ const App = () => (
         <Route path='*' element={<Navigate to='/app/home' replace />} />
       </Routes>
       </Suspense>
-    </BrowserRouter>
-  </div>
+  </BrowserRouter>
 )
 export default App
