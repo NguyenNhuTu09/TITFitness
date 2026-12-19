@@ -5,8 +5,8 @@ import { CalendarPlus, ChevronsUpDown, LogOut, Monitor, Moon, Plus, Sun, UserRou
 
 import { useAuth } from '../Context/useAuth'
 import { useTheme } from '../theme/useTheme'
-import { LOGO_URL } from '../Components/Utils/images'
 import { Avatar, Button, Menu, cn } from '../ui'
+import { Logo } from './Logo'
 import { navigation } from './navigation'
 import { ShellContext } from './shellContext'
 
@@ -20,13 +20,6 @@ const createItems = [
   { as: Link, to: '/app/plans?new=1', label: 'Kế hoạch mới', icon: CalendarPlus },
   { as: Link, to: '/app/user/createfood', label: 'Món ăn mới', icon: UtensilsCrossed },
 ]
-
-const Logo = () => (
-  <Link to='/app/home' className='flex items-center gap-2 text-ink no-underline'>
-    <img src={LOGO_URL} alt='' className='size-8 rounded-lg' />
-    <span className='text-lg font-bold tracking-tight'>TITFitness</span>
-  </Link>
-)
 
 const ThemeSwitch = () => {
   const { theme, setTheme } = useTheme()

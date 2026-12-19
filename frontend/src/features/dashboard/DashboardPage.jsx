@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
-import { CalendarDays, Plus } from 'lucide-react'
+import { CalendarDays, Plus, Sparkles } from 'lucide-react'
 import { errorMessage } from '../../api/client'
 import { useStatsRange, useTodayStats } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
 import { Aside } from '../../layout/Aside'
 import { PageHeader } from '../../layout/PageHeader'
 import { addDays, todayIso } from '../../lib/dates'
-import { Button, ErrorState } from '../../ui'
+import { Button, Card, ErrorState } from '../../ui'
 import { DashboardAside } from './DashboardAside'
 import { KpiRow } from './KpiRow'
 import { TodayTimeline } from './TodayTimeline'
@@ -35,7 +35,19 @@ const DashboardPage = () => {
         <ErrorState error={errorMessage(failed)} onRetry={() => { today.refetch(); range.refetch() }} />
       ) : (
         <>
-          <KpiRow today={today.data} profileLink={`/app/user/${user.id}`} />
+          {today.data?.energy?.missing?.length > 0 && (
+            <Card className='flex flex-wrap items-center justify-between gap-3 border-accent-strong/40 p-4'>
+              <div className='flex items-center gap-3'>
+                <span className='grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink'><Sparkles className='size-5' aria-hidden /></span>
+                <div>
+                  <p className='text-sm font-semibold text-ink'>Hoàn thiện hồ sơ để có calo mục tiêu</p>
+                  <p className='text-sm text-muted'>3 câu hỏi về chiều cao, cân nặng, vận động và mục tiêu, mất khoảng 1 phút.</p>
+                </div>
+              </div>
+              <Button as={Link} to='/onboarding' size='sm'>Bắt đầu</Button>
+            </Card>
+          )}
+          <KpiRow today={today.data} profileLink='/onboarding' />
           <div className='grid gap-5 2xl:grid-cols-2'>
             <TodayTimeline today={today.data} />
             <WeekChart range={range.data} />

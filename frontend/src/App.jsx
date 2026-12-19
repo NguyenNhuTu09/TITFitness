@@ -4,8 +4,8 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-
 import AppShell from './layout/AppShell'
 import ProtectedRoute from './Components/Common/ProtectedRoute'
 import Loading from './Components/Common/Loading'
-import Login from './Pages/Login/Login'
-import Register from './Pages/Register/Register'
+import LoginPage from './features/auth/LoginPage'
+import RegisterPage from './features/auth/RegisterPage'
 import { catalogConfig } from './features/library/catalogConfig'
 
 /** Old links to a food's own page open the library with that food selected. */
@@ -23,6 +23,7 @@ const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 const User = lazy(() => import('./Pages/User/User'))
 const Discover = lazy(() => import('./Components/Discover/Discover'))
 const SearchUser = lazy(() => import('./Components/SearchUser/SearchUser'))
+const OnboardingPage = lazy(() => import('./features/onboarding/OnboardingPage'))
 const PlansPage = lazy(() => import('./features/plans/PlansPage'))
 const PlanBoardPage = lazy(() => import('./features/plans/PlanBoardPage'))
 const LibraryPage = lazy(() => import('./features/library/LibraryPage'))
@@ -32,10 +33,11 @@ const App = () => (
       <Suspense fallback={<Loading />}>
       <Routes>
         <Route index element={<Navigate to='/app/home' replace />} />
-        <Route path='register' element={<Register />} />
-        <Route path='login' element={<Login />} />
+        <Route path='register' element={<RegisterPage />} />
+        <Route path='login' element={<LoginPage />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route path='onboarding' element={<OnboardingPage />} />
           <Route path='app' element={<AppShell />}>
             <Route index element={<Navigate to='home' replace />} />
             <Route path='home' element={<DashboardPage />} />

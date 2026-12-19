@@ -3,7 +3,6 @@
 // so the app never ships heavy files and never shows a broken image.
 
 export const LOGO_URL = 'https://res.cloudinary.com/dozs7ggs4/image/upload/v1702894592/LogoTHF_wldie6.png'
-export const LOGIN_IMAGE_URL = 'https://res.cloudinary.com/dozs7ggs4/image/upload/v1716914866/home-fixma_x03waz.jpg'
 
 const escapeXml = (text) =>
   String(text).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])

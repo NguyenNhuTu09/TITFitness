@@ -363,4 +363,17 @@ export const useLogWeight = () => {
   })
 }
 
+/** Saves the body profile (PUT: every field is replaced) and refreshes what depends on it. */
+export const useUpdateBody = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: userApi.updateBody,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.me.body() })
+      queryClient.invalidateQueries({ queryKey: keys.me.energy() })
+      queryClient.invalidateQueries({ queryKey: keys.stats.all })
+    },
+  })
+}
+
 export const useEnergy = () => useQuery({ queryKey: keys.me.energy(), queryFn: userApi.energy })
