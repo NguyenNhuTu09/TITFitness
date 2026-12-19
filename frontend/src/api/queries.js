@@ -34,6 +34,10 @@ export const keys = {
   me: {
     body: () => ['me', 'body'],
     energy: () => ['me', 'energy'],
+    logs: (from, to) => ['me', 'logs', from, to],
+  },
+  users: {
+    detail: (id) => ['users', 'detail', id],
   },
 }
 
@@ -350,18 +354,37 @@ export const useTickTodayItem = () => {
   })
 }
 
+/** After a weight entry changes: the latest weight feeds the body profile, the energy target and the stats. */
+const refreshWeight = (queryClient) => {
+  queryClient.invalidateQueries({ queryKey: keys.stats.all })
+  queryClient.invalidateQueries({ queryKey: ['me'] })
+}
+
 /** Logs today's weight (logging again the same day replaces it). */
 export const useLogWeight = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (weightKg) => userApi.logWeight({ weightKg }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.stats.all })
-      queryClient.invalidateQueries({ queryKey: keys.me.body() })
-      queryClient.invalidateQueries({ queryKey: keys.me.energy() })
-    },
+    onSuccess: () => refreshWeight(queryClient),
   })
 }
+
+export const useBodyLogs = (from, to) =>
+  useQuery({ queryKey: keys.me.logs(from, to), queryFn: () => userApi.bodyLogs(from, to), placeholderData: keepPreviousData })
+
+export const useDeleteBodyLog = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => userApi.deleteBodyLog(id),
+    onSuccess: () => refreshWeight(queryClient),
+  })
+}
+
+export const useBody = () => useQuery({ queryKey: keys.me.body(), queryFn: userApi.body })
+
+/** Name, user name and avatar anyone may see. */
+export const usePublicUser = (id) =>
+  useQuery({ queryKey: keys.users.detail(id), queryFn: () => userApi.findById(id), enabled: Boolean(id) })
 
 /** Saves the body profile (PUT: every field is replaced) and refreshes what depends on it. */
 export const useUpdateBody = () => {

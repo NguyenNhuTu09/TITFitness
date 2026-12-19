@@ -5,9 +5,9 @@ import { errorMessage } from '../../api/client'
 import { useLogWeight, useMyPlans } from '../../api/queries'
 import { daysBetween, planPhase, todayIso } from '../../lib/dates'
 import { formatNumber, formatSigned } from '../../lib/format'
+import { GOAL_LABEL } from '../onboarding/bodyOptions'
 import { Button, Card, Input, Progress, Skeleton, useToast } from '../../ui'
 
-const GOAL_LABEL = { LOSE_WEIGHT: 'Giảm cân', MAINTAIN: 'Giữ cân', GAIN_MUSCLE: 'Tăng cơ' }
 
 /** The plan running today (or the next one), with its progress. */
 const CurrentPlan = () => {

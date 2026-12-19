@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CalendarPlus, Trash2, X } from 'lucide-react'
 
 import { errorMessage } from '../../api/client'
@@ -129,10 +130,10 @@ export const DetailPanel = ({ config, id, onClose, showClose }) => {
         </div>
         <h2 className='text-xl font-semibold tracking-tight text-ink'>{name}</h2>
         {item.author && (
-          <div className='flex items-center gap-2 text-sm text-muted'>
+          <Link to={`/app/users/${item.author.id}`} className='flex items-center gap-2 self-start text-sm text-muted no-underline hover:text-ink'>
             <Avatar src={item.author.avatar} name={item.author.lastFirstName ?? item.author.userName} size='sm' />
             {item.author.lastFirstName ?? item.author.userName}
-          </div>
+          </Link>
         )}
       </div>
       <div className='flex flex-wrap items-center gap-2'>
