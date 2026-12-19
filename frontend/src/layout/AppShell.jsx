@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarPlus, ChevronsUpDown, LogOut, Monitor, Moon, Plus, Sun, UserRound, UtensilsCrossed } from 'lucide-react'
+import { CalendarPlus, ChevronsUpDown, Dumbbell, LogOut, Monitor, Moon, Plus, Sun, UserRound, UtensilsCrossed } from 'lucide-react'
 
 import { useAuth } from '../Context/useAuth'
 import { useTheme } from '../theme/useTheme'
@@ -18,7 +18,8 @@ const THEMES = [
 
 const createItems = [
   { as: Link, to: '/app/plans?new=1', label: 'Kế hoạch mới', icon: CalendarPlus },
-  { as: Link, to: '/app/user/createfood', label: 'Món ăn mới', icon: UtensilsCrossed },
+  { as: Link, to: '/app/menu/new', label: 'Món ăn mới', icon: UtensilsCrossed },
+  { as: Link, to: '/app/exercises/new', label: 'Bài tập mới', icon: Dumbbell },
 ]
 
 const ThemeSwitch = () => {

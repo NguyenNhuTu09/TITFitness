@@ -13,6 +13,7 @@ const SIZES = {
   md: 'h-10 px-4 text-sm gap-2',
   lg: 'h-12 px-5 text-base gap-2',
   icon: 'size-10 justify-center',
+  'icon-sm': 'size-8 justify-center',
 }
 
 /**

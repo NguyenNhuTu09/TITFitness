@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarPlus, Trash2, X } from 'lucide-react'
+import { CalendarPlus, Pencil, Trash2, X } from 'lucide-react'
 
 import { errorMessage } from '../../api/client'
 import { useCatalogItem, useDeleteCatalogItem } from '../../api/queries'
@@ -100,7 +100,7 @@ export const DetailPanel = ({ config, id, onClose, showClose }) => {
   }
   if (isError) return <ErrorState error={errorMessage(error)} onRetry={() => refetch()} />
 
-  const canDelete = item.author?.id === user.id || user.role === 'Admin'
+  const canManage = item.author?.id === user.id || user.role === 'Admin'
   const name = config.name(item)
 
   const confirmDelete = () => remove.mutate(item.id, {
@@ -143,10 +143,15 @@ export const DetailPanel = ({ config, id, onClose, showClose }) => {
 
       {config.kind === 'food' ? <FoodBody food={item} /> : <ExerciseBody exercise={item} />}
 
-      {canDelete && (
-        <Button variant='ghost' size='sm' className='self-start text-danger' onClick={() => setConfirming(true)}>
-          <Trash2 className='size-4' aria-hidden />Xoá {config.noun} này
-        </Button>
+      {canManage && (
+        <div className='flex flex-wrap gap-2 border-t border-line pt-4'>
+          <Button as={Link} to={`${config.path}/${item.id}/edit`} variant='secondary' size='sm'>
+            <Pencil className='size-4' aria-hidden />Sửa {config.noun}
+          </Button>
+          <Button variant='ghost' size='sm' className='text-danger' onClick={() => setConfirming(true)}>
+            <Trash2 className='size-4' aria-hidden />Xoá
+          </Button>
+        </div>
       )}
 
       <AddToPlanModal config={config} item={item} open={adding} onClose={() => setAdding(false)} />

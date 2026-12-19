@@ -94,7 +94,7 @@ export const WeightCard = () => {
               <li key={entry.id} className='flex items-center justify-between gap-3 py-2'>
                 <span className='text-muted'>{weekday(entry.date)}, {shortDate(entry.date)}/{entry.date.slice(0, 4)}</span>
                 <span className='ml-auto font-semibold tabular-nums text-ink'>{formatNumber(entry.weightKg, 1)} kg</span>
-                <Button variant='ghost' size='icon' className='size-8 text-muted' aria-label={`Xoá lần ghi ${shortDate(entry.date)}`}
+                <Button variant='ghost' size='icon-sm' className='text-muted' aria-label={`Xoá lần ghi ${shortDate(entry.date)}`}
                   onClick={() => remove.mutate(entry.id, { onError: (error) => toast(errorMessage(error), { tone: 'danger' }) })}>
                   <Trash2 className='size-4' aria-hidden />
                 </Button>

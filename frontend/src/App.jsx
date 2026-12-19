@@ -18,7 +18,6 @@ const PlanLink = () => {
   const { id } = useParams()
   return <Navigate to={`/app/plans/${id}`} replace />
 }
-const CreateFood = lazy(() => import('./Components/CreateFood/CreateFood'))
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage'))
 const Discover = lazy(() => import('./Components/Discover/Discover'))
@@ -26,6 +25,7 @@ const OnboardingPage = lazy(() => import('./features/onboarding/OnboardingPage')
 const PlansPage = lazy(() => import('./features/plans/PlansPage'))
 const PlanBoardPage = lazy(() => import('./features/plans/PlanBoardPage'))
 const LibraryPage = lazy(() => import('./features/library/LibraryPage'))
+const EditorPage = lazy(() => import('./features/editor/EditorPage'))
 
 const App = () => (
   <BrowserRouter>
@@ -42,10 +42,14 @@ const App = () => (
             <Route path='home' element={<DashboardPage />} />
             <Route path='discover' element={<Discover />} />
             <Route path='menu' element={<LibraryPage key='food' config={catalogConfig.food} />} />
+            <Route path='menu/new' element={<EditorPage key='food-new' kind='food' />} />
             <Route path='menu/:id' element={<FoodLink />} />
+            <Route path='menu/:id/edit' element={<EditorPage kind='food' />} />
             <Route path='exercises' element={<LibraryPage key='exercise' config={catalogConfig.exercise} />} />
+            <Route path='exercises/new' element={<EditorPage key='exercise-new' kind='exercise' />} />
+            <Route path='exercises/:id/edit' element={<EditorPage kind='exercise' />} />
             <Route path='user/:id' element={<ProfilePage />} />
-            <Route path='user/createfood' element={<CreateFood />} />
+            <Route path='user/createfood' element={<Navigate to='/app/menu/new' replace />} />
             <Route path='plans' element={<PlansPage />} />
             <Route path='plans/:id' element={<PlanBoardPage />} />
             <Route path='user/plan' element={<Navigate to='/app/plans' replace />} />
