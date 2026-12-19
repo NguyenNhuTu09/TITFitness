@@ -56,9 +56,10 @@ class PlanIntegrationTest extends IntegrationTest {
           String dayId = firstDayId(planId);
 
           mockMvc.perform(as(owner, json(put("/api/v1/plans/" + planId + "/days/" + dayId), """
-                    {"note":"Chạy 5 km","caloIn":1800,"caloOut":450}
+                    {"note":"Chạy 5 km","extraCaloIn":1800,"extraCaloOut":450}
                     """)))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.extraCaloIn").value(1800))
                     .andExpect(jsonPath("$.caloIn").value(1800))
                     .andExpect(jsonPath("$.caloOut").value(450));
      }
@@ -71,7 +72,7 @@ class PlanIntegrationTest extends IntegrationTest {
           mockMvc.perform(as(stranger, get("/api/v1/plans/" + planId))).andExpect(status().isNotFound());
           mockMvc.perform(as(stranger, get("/api/v1/plans/" + planId + "/days"))).andExpect(status().isNotFound());
           mockMvc.perform(as(stranger, json(put("/api/v1/plans/" + planId + "/days/" + dayId), """
-                    {"caloIn":1,"caloOut":1}
+                    {"extraCaloIn":1,"extraCaloOut":1}
                     """)))
                     .andExpect(status().isNotFound());
           mockMvc.perform(as(stranger, delete("/api/v1/plans/" + planId))).andExpect(status().isNotFound());

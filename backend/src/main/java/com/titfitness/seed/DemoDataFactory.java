@@ -3,6 +3,9 @@ package com.titfitness.seed;
 import com.titfitness.exercise.Exercise;
 import com.titfitness.food.Food;
 import com.titfitness.plan.DayPlan;
+import com.titfitness.plan.PlanItem;
+import com.titfitness.plan.PlanItemFactory;
+import com.titfitness.plan.dto.PlanItemRequest;
 import com.titfitness.plan.Plan;
 import com.titfitness.plan.PlanStatus;
 import com.titfitness.user.Role;
@@ -15,6 +18,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -67,10 +71,10 @@ class DemoDataFactory {
                String ownerId = members.get(i).getId();
                SeedCatalog.DemoPlan active = SeedCatalog.ACTIVE_PLANS.get(i % SeedCatalog.ACTIVE_PLANS.size());
                addPlan(plans, dayPlans, ownerId, active, today.minusDays(10), today.plusDays(17),
-                         PlanStatus.IN_PROGRESS);
+                         PlanStatus.IN_PROGRESS, foods, exercises);
                SeedCatalog.DemoPlan done = SeedCatalog.COMPLETED_PLANS.get(i % SeedCatalog.COMPLETED_PLANS.size());
                addPlan(plans, dayPlans, ownerId, done, today.minusDays(45), today.minusDays(32),
-                         PlanStatus.COMPLETED);
+                         PlanStatus.COMPLETED, foods, exercises);
           }
           List<BodyLog> bodyLogs = new ArrayList<>();
           for (int i = 0; i < members.size(); i++) {
@@ -178,9 +182,13 @@ class DemoDataFactory {
           return exercise;
      }
 
-     /** Same shape as PlanService#create: one day plan per calendar day, named "Ngày thứ N". */
+     /**
+      * Same shape as PlanService#create: one day plan per calendar day, named "Ngày thứ N". Every day gets
+      * breakfast, lunch and dinner and, except on rest days, a workout. Past days are mostly ticked off, today's
+      * breakfast is done, later days are not started.
+      */
      private void addPlan(List<Plan> plans, List<DayPlan> dayPlans, String ownerId, SeedCatalog.DemoPlan demo,
-               LocalDate start, LocalDate end, PlanStatus status) {
+               LocalDate start, LocalDate end, PlanStatus status, List<Food> foods, List<Exercise> exercises) {
           Plan plan = new Plan();
           plan.setId(newId());
           plan.setUserId(ownerId);
@@ -200,10 +208,19 @@ class DemoDataFactory {
                day.setPlanId(plan.getId());
                day.setDayName("Ngày thứ " + dayNumber++);
                day.setDate(date);
-               // Days up to yesterday have been logged; today and later are still empty.
-               if (date.isBefore(today)) {
-                    day.setCaloIn(around(demo.caloInTarget(), 250));
-                    day.setCaloOut(around(demo.caloOutTarget(), 150));
+               boolean past = date.isBefore(today);
+               List<PlanItem> items = new ArrayList<>();
+               items.add(meal(foods, date, PlanItem.MealType.BREAKFAST, LocalTime.of(7, 0), past || date.equals(today)));
+               items.add(meal(foods, date, PlanItem.MealType.LUNCH, LocalTime.of(12, 0), past && random.nextInt(100) < 90));
+               items.add(meal(foods, date, PlanItem.MealType.DINNER, LocalTime.of(19, 0), past && random.nextInt(100) < 85));
+               if (dayNumber % 4 != 0) { // every 4th day is a rest day
+                    items.add(workout(exercises, date, LocalTime.of(17, 30), past && random.nextInt(100) < 80));
+               }
+               day.setItems(items);
+               if (past) {
+                    // Snacks and walks that were not planned, to keep the totals near the plan's targets.
+                    day.setExtraCaloIn(around(Math.max(0, demo.caloInTarget() - 1500), 150));
+                    day.setExtraCaloOut(around(Math.max(0, demo.caloOutTarget() - 250), 80));
                     if (random.nextInt(3) == 0) {
                          day.setNote(SeedCatalog.NOTES.get(random.nextInt(SeedCatalog.NOTES.size())));
                     }
@@ -212,6 +229,26 @@ class DemoDataFactory {
                day.setUpdatedAt(Instant.now());
                dayPlans.add(day);
           }
+     }
+
+     private PlanItem meal(List<Food> foods, LocalDate date, PlanItem.MealType type, LocalTime time, boolean done) {
+          PlanItem item = PlanItemFactory.meal(foods.get(random.nextInt(foods.size())),
+                    new PlanItemRequest(PlanItem.Kind.MEAL, "seed", type, 1.0, null, null, null, time, null));
+          return markDone(item, done, date, time);
+     }
+
+     private PlanItem workout(List<Exercise> exercises, LocalDate date, LocalTime time, boolean done) {
+          PlanItem item = PlanItemFactory.workout(exercises.get(random.nextInt(exercises.size())),
+                    new PlanItemRequest(PlanItem.Kind.WORKOUT, "seed", null, null, null, null, null, time, null));
+          return markDone(item, done, date, time);
+     }
+
+     private PlanItem markDone(PlanItem item, boolean done, LocalDate date, LocalTime time) {
+          item.setDone(done);
+          if (done) {
+               item.setDoneAt(atStartOfDay(date).plusSeconds(time.toSecondOfDay()));
+          }
+          return item;
      }
 
      private Set<String> someOf(List<String> userIds) {
