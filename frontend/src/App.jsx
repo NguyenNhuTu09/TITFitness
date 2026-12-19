@@ -20,9 +20,8 @@ const PlanLink = () => {
 }
 const CreateFood = lazy(() => import('./Components/CreateFood/CreateFood'))
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
-const User = lazy(() => import('./Pages/User/User'))
+const ProfilePage = lazy(() => import('./features/profile/ProfilePage'))
 const Discover = lazy(() => import('./Components/Discover/Discover'))
-const SearchUser = lazy(() => import('./Components/SearchUser/SearchUser'))
 const OnboardingPage = lazy(() => import('./features/onboarding/OnboardingPage'))
 const PlansPage = lazy(() => import('./features/plans/PlansPage'))
 const PlanBoardPage = lazy(() => import('./features/plans/PlanBoardPage'))
@@ -45,13 +44,13 @@ const App = () => (
             <Route path='menu' element={<LibraryPage key='food' config={catalogConfig.food} />} />
             <Route path='menu/:id' element={<FoodLink />} />
             <Route path='exercises' element={<LibraryPage key='exercise' config={catalogConfig.exercise} />} />
-            <Route path='user/:id' element={<User />} />
+            <Route path='user/:id' element={<ProfilePage />} />
             <Route path='user/createfood' element={<CreateFood />} />
             <Route path='plans' element={<PlansPage />} />
             <Route path='plans/:id' element={<PlanBoardPage />} />
             <Route path='user/plan' element={<Navigate to='/app/plans' replace />} />
             <Route path='user/plan/create/:id' element={<PlanLink />} />
-            <Route path='users/:id' element={<SearchUser />} />
+            <Route path='users/:id' element={<ProfilePage />} />
           </Route>
         </Route>
 
