@@ -33,7 +33,7 @@ const Discover = () => {
       {loading && <Loading />}
       {error && <p className='text-danger p-3'>{error}</p>}
       {!loading && !error && plans.length === 0 && (
-        <p className='p-4'>Bạn chưa có kế hoạch nào. <Link to='/app/user/plan'>Tạo kế hoạch mới</Link></p>
+        <p className='p-4'>Bạn chưa có kế hoạch nào. <Link to='/app/plans?new=1'>Tạo kế hoạch mới</Link></p>
       )}
       {plan && (
         <div className='plan d-flex flex-row'>
@@ -73,7 +73,7 @@ const Discover = () => {
                   </div>
                 </div>
               ))}
-              <Link className='add-plan d-flex flex-column align-items-center text-center' to='/app/user/plan'>
+              <Link className='add-plan d-flex flex-column align-items-center text-center' to='/app/plans?new=1'>
                 <span className='material-symbols-outlined'>add</span>
                 <p>Tạo kế hoạch mới</p>
               </Link>
@@ -98,7 +98,7 @@ const Discover = () => {
             <p className='fs-6 fw-bold'>Ghi chú{selectedDay ? ` – ${selectedDay.dayName}` : ''}:</p>
             <textarea className='form-control note' disabled
               value={selectedDay ? `${selectedDay.note ?? ''}\n\nNạp vào: ${selectedDay.caloIn ?? 0} calo · Tiêu thụ: ${selectedDay.caloOut ?? 0} calo`.trim() : 'Chọn một ngày để xem ghi chú'} />
-            <Link className='mt-2' to={`/app/user/plan/create/${plan.id}`}>Cập nhật kế hoạch</Link>
+            <Link className='mt-2' to={`/app/plans/${plan.id}`}>Cập nhật kế hoạch</Link>
           </div>
         </div>
       )}

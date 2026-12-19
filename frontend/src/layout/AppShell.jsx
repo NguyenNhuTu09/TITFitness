@@ -17,7 +17,7 @@ const THEMES = [
 ]
 
 const createItems = [
-  { as: Link, to: '/app/user/plan', label: 'Kế hoạch mới', icon: CalendarPlus },
+  { as: Link, to: '/app/plans?new=1', label: 'Kế hoạch mới', icon: CalendarPlus },
   { as: Link, to: '/app/user/createfood', label: 'Món ăn mới', icon: UtensilsCrossed },
 ]
 

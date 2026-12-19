@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Size;
  */
 public record PlanItemUpdateRequest(
           Boolean done,
+          Boolean skipped,
           PlanItem.MealType mealType,
           @DecimalMin("0.25") @DecimalMax("20") Double servings,
           @Min(1) @Max(600) Integer minutes,

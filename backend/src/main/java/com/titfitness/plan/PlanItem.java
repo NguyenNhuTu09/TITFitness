@@ -51,6 +51,16 @@ public class PlanItem {
      private String note;
      private boolean done;
      private Instant doneAt;
+     /**
+      * Deliberately not done ("bỏ qua"). A skipped item is left out of the planned calories and of the progress, so
+      * skipping a meal doesn't count as falling behind. Never done and skipped at once.
+      */
+     private boolean skipped;
+
+     /** Counts toward the plan: everything not skipped. */
+     public boolean isPlanned() {
+          return !skipped;
+     }
 
      public enum Kind {
           MEAL, WORKOUT

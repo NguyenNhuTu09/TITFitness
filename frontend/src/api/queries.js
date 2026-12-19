@@ -23,6 +23,7 @@ export const keys = {
   plans: {
     all: ['plans'],
     mine: () => ['plans', 'mine'],
+    detail: (planId) => ['plans', 'detail', planId],
     days: (planId) => ['plans', 'days', planId],
   },
   stats: {
@@ -134,18 +135,178 @@ export const useDeleteCatalogItem = (kind) => {
 
 export const useMyPlans = () => useQuery({ queryKey: keys.plans.mine(), queryFn: planApi.findMine })
 
+export const usePlan = (planId) =>
+  useQuery({ queryKey: keys.plans.detail(planId), queryFn: () => planApi.findById(planId), enabled: Boolean(planId) })
+
 export const usePlanDays = (planId) =>
   useQuery({ queryKey: keys.plans.days(planId), queryFn: () => planApi.findDays(planId), enabled: Boolean(planId) })
+
+/** After a plan's items change: its progress (list and detail) and the stats are out of date. */
+const refreshPlanSummaries = (queryClient, planId) => {
+  queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+  if (planId) queryClient.invalidateQueries({ queryKey: keys.plans.detail(planId) })
+  queryClient.invalidateQueries({ queryKey: keys.stats.all })
+}
+
+/** Creates a plan (POST { planName, dayStart, dayEnd, descPlan }) and returns it. */
+export const useCreatePlan = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: planApi.create,
+    onSuccess: (plan) => {
+      queryClient.setQueryData(keys.plans.detail(plan.id), plan)
+      queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+    },
+  })
+}
+
+/** Renames a plan, changes its description or status: mutate({ planId, changes }). */
+export const useUpdatePlan = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, changes }) => planApi.update(planId, changes),
+    onSuccess: (plan) => {
+      queryClient.setQueryData(keys.plans.detail(plan.id), plan)
+      queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+    },
+  })
+}
+
+/** Copies a plan to start on another date: mutate({ planId, dayStart, planName? }); returns the copy. */
+export const useDuplicatePlan = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, ...body }) => planApi.duplicate(planId, body),
+    onSuccess: () => refreshPlanSummaries(queryClient),
+  })
+}
+
+export const useDeletePlan = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (planId) => planApi.remove(planId),
+    onSuccess: (_result, planId) => {
+      queryClient.removeQueries({ queryKey: keys.plans.detail(planId) })
+      queryClient.removeQueries({ queryKey: keys.plans.days(planId) })
+      refreshPlanSummaries(queryClient)
+    },
+  })
+}
+
+/** Puts the day the server returned in place of the cached one. */
+const replaceCachedDay = (queryClient, planId, day) => {
+  queryClient.setQueryData(keys.plans.days(planId), (days) => days?.map((d) => (d.id === day.id ? day : d)))
+}
 
 /** Adds a meal or workout to a plan day; refreshes that plan and today's stats. */
 export const useAddPlanItem = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ planId, dayId, body }) => planApi.addItem(planId, dayId, body),
-    onSuccess: (_day, { planId }) => {
-      queryClient.invalidateQueries({ queryKey: keys.plans.days(planId) })
-      queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
-      queryClient.invalidateQueries({ queryKey: keys.stats.all })
+    onSuccess: (day, { planId }) => {
+      if (queryClient.getQueryData(keys.plans.days(planId))) replaceCachedDay(queryClient, planId, day)
+      else queryClient.invalidateQueries({ queryKey: keys.plans.days(planId) })
+      refreshPlanSummaries(queryClient, planId)
+    },
+  })
+}
+
+/** Note and extra calories of a day: mutate({ planId, dayId, body: { note, extraCaloIn, extraCaloOut } }). */
+export const useUpdatePlanDay = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, dayId, body }) => planApi.updateDay(planId, dayId, body),
+    onSuccess: (day, { planId }) => {
+      replaceCachedDay(queryClient, planId, day)
+      refreshPlanSummaries(queryClient, planId)
+    },
+  })
+}
+
+const sumCalories = (items, kind, doneOnly) => items
+  .filter((item) => item.kind === kind && (doneOnly ? item.done : !item.skipped))
+  .reduce((total, item) => total + (item.calories ?? 0), 0)
+
+/** Recomputes a day's totals from its items, the same way the server does (DayPlanResponse), for optimistic updates. */
+export const withDayTotals = (day) => ({
+  ...day,
+  caloIn: day.extraCaloIn + sumCalories(day.items, 'MEAL', true),
+  caloOut: day.extraCaloOut + sumCalories(day.items, 'WORKOUT', true),
+  plannedCaloIn: day.extraCaloIn + sumCalories(day.items, 'MEAL', false),
+  plannedCaloOut: day.extraCaloOut + sumCalories(day.items, 'WORKOUT', false),
+  itemCount: day.items.filter((item) => !item.skipped).length,
+  doneCount: day.items.filter((item) => item.done).length,
+  skippedCount: day.items.filter((item) => item.skipped).length,
+})
+
+/** The local guess of an item after `changes`; calories follow the amount (calories per serving or minute stay the same). */
+const applyItemChanges = (item, changes) => {
+  const next = { ...item, ...changes }
+  if (changes.done) next.skipped = false
+  if (changes.skipped) next.done = false
+  if (changes.servings != null && item.servings) next.calories = Math.round(item.calories / item.servings * changes.servings)
+  if (changes.minutes != null && item.minutes) next.calories = Math.round(item.calories / item.minutes * changes.minutes)
+  delete next.dayId
+  return next
+}
+
+/**
+ * Ticks, skips, edits or moves (changes.dayId) an item, updating the board at once and rolling back if the server refuses.
+ * mutate({ planId, dayId, itemId, changes })
+ */
+export const useUpdatePlanItem = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, dayId, itemId, changes }) => planApi.updateItem(planId, dayId, itemId, changes),
+    onMutate: async ({ planId, dayId, itemId, changes }) => {
+      const key = keys.plans.days(planId)
+      await queryClient.cancelQueries({ queryKey: key })
+      const snapshot = queryClient.getQueryData(key)
+      const item = snapshot?.find((d) => d.id === dayId)?.items.find((i) => i.id === itemId)
+      if (item) {
+        const target = changes.dayId ?? dayId
+        const updated = applyItemChanges(item, changes)
+        queryClient.setQueryData(key, snapshot.map((day) => {
+          if (day.id !== dayId && day.id !== target) return day
+          let items = day.id === dayId ? day.items.filter((i) => i.id !== itemId) : day.items
+          if (day.id === target) items = day.id === dayId ? day.items.map((i) => (i.id === itemId ? updated : i)) : [...items, updated]
+          return withDayTotals({ ...day, items })
+        }))
+      }
+      return { snapshot }
+    },
+    onError: (_error, { planId }, context) => {
+      if (context?.snapshot) queryClient.setQueryData(keys.plans.days(planId), context.snapshot)
+    },
+    onSuccess: (day, { planId, changes }) => {
+      replaceCachedDay(queryClient, planId, day)
+      // A move returns the target day only; the source day comes from a refetch.
+      if (changes.dayId) queryClient.invalidateQueries({ queryKey: keys.plans.days(planId) })
+      refreshPlanSummaries(queryClient, planId)
+    },
+  })
+}
+
+/** Removes an item at once and puts it back if the server refuses: mutate({ planId, dayId, itemId }). */
+export const useRemovePlanItem = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, dayId, itemId }) => planApi.removeItem(planId, dayId, itemId),
+    onMutate: async ({ planId, dayId, itemId }) => {
+      const key = keys.plans.days(planId)
+      await queryClient.cancelQueries({ queryKey: key })
+      const snapshot = queryClient.getQueryData(key)
+      queryClient.setQueryData(key, snapshot?.map((day) => (day.id === dayId
+        ? withDayTotals({ ...day, items: day.items.filter((i) => i.id !== itemId) })
+        : day)))
+      return { snapshot }
+    },
+    onError: (_error, { planId }, context) => {
+      if (context?.snapshot) queryClient.setQueryData(keys.plans.days(planId), context.snapshot)
+    },
+    onSuccess: (day, { planId }) => {
+      replaceCachedDay(queryClient, planId, day)
+      refreshPlanSummaries(queryClient, planId)
     },
   })
 }
