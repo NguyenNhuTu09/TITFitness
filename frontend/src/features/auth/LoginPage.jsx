@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
 import { errorMessage } from '../../api/client'
 import { useAuth } from '../../Context/useAuth'
+import { useTakingLong } from '../../hooks/useTakingLong'
+import { COLD_START_HINT } from '../../lib/wakeServer'
 import { Button, Field, Input, PasswordInput } from '../../ui'
 import { AuthLayout } from './AuthLayout'
 
@@ -18,6 +20,7 @@ const LoginPage = () => {
   const [credentials, setCredentials] = useState({ email: '', password: '' })
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const slow = useTakingLong(submitting)
 
   if (user) return <Navigate to='/app/home' replace />
 
@@ -51,6 +54,7 @@ const LoginPage = () => {
         <Button type='submit' size='lg' loading={submitting} className='justify-center'>
           <LogIn className='size-4' aria-hidden />Đăng nhập
         </Button>
+        {slow && <p role='status' className='text-center text-sm text-muted'>{COLD_START_HINT}</p>}
         {DEMO && (
           <Button variant='secondary' className='justify-center' disabled={submitting}
             onClick={() => { setCredentials(DEMO); signIn(DEMO) }}>

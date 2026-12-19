@@ -9,6 +9,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { Aside } from '../../layout/Aside'
 import { PageHeader } from '../../layout/PageHeader'
 import { Button, Card, Chip, EmptyState, ErrorState, Input, Modal, Select, Skeleton, cn, useToast } from '../../ui'
+import { AddToPlanModal } from './AddToPlanModal'
 import { CatalogCard } from './CatalogCard'
 import { SORTS } from './catalogConfig'
 import { DetailPanel } from './DetailPanel'
@@ -42,14 +43,18 @@ const useLibraryParams = (config) => {
   return { get, set, filters, sort: get('sort') ?? (filters.q ? undefined : 'NEWEST') }
 }
 
+/** Two cards a row on phones; from sm up cards are at least 12rem wide, so the grid gets as many columns as the
+ * space beside the panels allows. */
+const GRID = 'grid grid-cols-2 gap-3 sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))]'
+
 const GridSkeleton = ({ view }) => (
-  <div className={view === 'list' ? 'flex flex-col gap-3' : 'grid gap-4 sm:grid-cols-2 2xl:grid-cols-3'} aria-label='Đang tải'>
+  <div className={view === 'list' ? 'flex flex-col gap-3' : GRID} aria-label='Đang tải'>
     {Array.from({ length: 6 }, (_, i) => (view === 'list'
       ? <Skeleton key={i} className='h-[88px] rounded-card' />
       : (
-        <Card key={i} className='overflow-hidden'>
-          <Skeleton className='aspect-[4/3] rounded-none' />
-          <div className='flex flex-col gap-3 p-4'><Skeleton className='h-5 w-2/3' /><Skeleton className='h-4 w-1/3' /></div>
+        <Card key={i} className='flex flex-col gap-3 p-2.5'>
+          <Skeleton className='aspect-[3/2] rounded-xl' />
+          <div className='flex flex-col gap-2 px-1 pb-1'><Skeleton className='h-4 w-2/3' /><Skeleton className='h-3 w-full' /><Skeleton className='h-5 w-1/3' /></div>
         </Card>
       )))}
   </div>
@@ -75,6 +80,7 @@ const LibraryPage = ({ config }) => {
 
   // The search box updates the URL only after typing pauses.
   const [query, setQuery] = useState(filters.q ?? '')
+  const [adding, setAdding] = useState(null)
   const debounced = useDebouncedValue(query.trim())
   useEffect(() => {
     if (debounced !== (filters.q ?? '')) set({ q: debounced })
@@ -174,12 +180,12 @@ const LibraryPage = ({ config }) => {
       )}
       {items.length > 0 && (
         <div className={cn(
-          view === 'list' ? 'flex flex-col gap-3' : 'grid gap-4 sm:grid-cols-2 2xl:grid-cols-3',
+          view === 'list' ? 'flex flex-col gap-3' : GRID,
           list.isPlaceholderData && 'opacity-60 transition-opacity',
         )}>
           {items.map((item) => (
             <CatalogCard key={item.id} config={config} item={item} view={view} selected={item.id === selected}
-              onSelect={select} onReactionError={reactionError} />
+              onSelect={select} onAdd={setAdding} onReactionError={reactionError} />
           ))}
         </div>
       )}
@@ -201,6 +207,7 @@ const LibraryPage = ({ config }) => {
           {detail}
         </Modal>
       )}
+      {adding && <AddToPlanModal config={config} item={adding} open onClose={() => setAdding(null)} />}
     </div>
   )
 }

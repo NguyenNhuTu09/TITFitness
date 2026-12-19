@@ -92,3 +92,8 @@
     @apply outline-2 outline-offset-2 outline-accent-strong;
   }
 }
+
+/* The logo's cursor blinks a few times when the page loads. */
+@keyframes tf-blink {
+  50% { opacity: 0; }
+}

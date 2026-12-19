@@ -29,12 +29,12 @@ export const CatalogShelf = ({ id, params, empty }) => {
       <Tabs id={id} label='Loại' value={kind} onChange={setKind} className='self-start'
         tabs={KINDS.map((k) => ({ ...k, count: k.value === kind ? total : undefined }))} />
       {list.isPending && (
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>{[0, 1, 2].map((i) => <Skeleton key={i} className='h-64 rounded-card' />)}</div>
+        <div className='grid grid-cols-2 gap-3 sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))]'>{[0, 1, 2].map((i) => <Skeleton key={i} className='h-72 rounded-card' />)}</div>
       )}
       {list.isError && <ErrorState error={errorMessage(list.error)} onRetry={() => list.refetch()} />}
       {list.isSuccess && items.length === 0 && <EmptyState icon={config.icon} {...empty(config)} />}
       {items.length > 0 && (
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+        <div className='grid grid-cols-2 gap-3 sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))]'>
           {items.map((item) => (
             <CatalogCard key={item.id} config={config} item={item} view='grid' selected={false}
               onSelect={(itemId) => navigate(`${config.path}?selected=${itemId}`)}

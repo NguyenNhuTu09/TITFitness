@@ -1,0 +1,61 @@
+# Render Blueprint: the API as a Docker web service and the React app as a static site, both on the free plan.
+# The database is MongoDB Atlas (free M0 cluster), which Render does not host. Steps: docs/deploy.md
+services:
+  - type: web
+    name: titfitness-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    buildFilter:
+      paths: [backend/**]
+    envVars:
+      - key: MONGODB_URI
+        sync: false # Atlas connection string: mongodb+srv://user:password@cluster.xxxxx.mongodb.net
+      - key: MONGODB_DATABASE
+        value: titfitness_demo
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLOUDINARY_URL
+        sync: false # cloudinary://key:secret@cloud-name, for image uploads
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # the static site's URL, e.g. https://titfitness.onrender.com
+      # The free instance has 512 MB: a smaller heap and a faster-starting JIT suit a demo that sleeps when idle.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k
+
+  - type: web
+    name: titfitness
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    buildFilter:
+      paths: [frontend/**]
+      ignoredPaths: [frontend/e2e/**, frontend/src/**/*.test.*]
+    envVars:
+      - key: VITE_API_URL
+        sync: false # the API's URL, e.g. https://titfitness-api.onrender.com
+      - key: NODE_VERSION
+        value: '22'
+      # Shows a "use the demo account" button on the login page.
+      - key: VITE_DEMO_EMAIL
+        value: minhanh@titfitness.example
+      - key: VITE_DEMO_PASSWORD
+        value: Demo@12345
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+    routes:
+      # Single-page app: every path loads index.html and React Router takes over.
+      - type: rewrite
+        source: /*
+        destination: /index.html

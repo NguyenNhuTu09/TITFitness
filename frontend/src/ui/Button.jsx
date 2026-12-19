@@ -5,6 +5,7 @@ const VARIANTS = {
   primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
   secondary: 'bg-surface text-ink border border-line hover:bg-surface-2',
   ghost: 'text-ink hover:bg-surface-2',
+  soft: 'bg-accent/25 text-ink hover:bg-accent/45',
   danger: 'bg-danger text-white hover:opacity-90',
 }
 
@@ -17,7 +18,8 @@ const SIZES = {
 }
 
 /**
- * The app's button. `variant`: primary (lime, one per screen), secondary, ghost, danger.
+ * The app's button. `variant`: primary (lime, one per screen), secondary, ghost, soft (lime tint, for repeated
+ * actions such as a card's add button), danger.
  * `loading` disables it and shows a spinner; an icon-only button needs an aria-label.
  * Pass `as={Link}` (or any component) to render a link that looks like a button.
  */
