@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { useDuplicatePlan } from '../../api/queries'
 import { Button, Field, Input, Modal } from '../../ui'
-import { addDays, daysBetween, shortDate, todayIso } from './planDates'
+import { addDays, daysBetween, shortDate, todayIso } from '../../lib/dates'
 
 /** Copies a plan with all its items (unticked) to start on another date. */
 export const DuplicateModal = ({ plan, open, onClose, onDuplicated }) => {

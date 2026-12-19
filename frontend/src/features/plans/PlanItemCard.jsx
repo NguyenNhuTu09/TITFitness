@@ -1,7 +1,7 @@
 import { useDraggable } from '@dnd-kit/core'
 import { Check, Clock, Dumbbell, GripVertical, MoreVertical, Pencil, Redo2, SkipForward, Trash2, UtensilsCrossed } from 'lucide-react'
 import { Button, Menu, cn } from '../../ui'
-import { shortTime } from './planDates'
+import { shortTime } from '../../lib/dates'
 import { MEAL_LABEL } from './planLabels'
 
 /** "Bữa trưa · 1,5 phần" or "30 phút · 3×12" */

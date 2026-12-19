@@ -12,8 +12,11 @@ export default defineConfig({
         // Libraries change less often than app code, so they get their own cacheable chunks.
         codeSplitting: {
           groups: [
-            { name: 'mui', test: /node_modules[\\/](@mui|@emotion)/ },
-            { name: 'vendor', test: /node_modules/ },
+            { name: 'mui', test: /node_modules[\\/](@mui|@emotion)/, priority: 2 },
+            // Only the dashboard draws charts and only the plan board drags, so these load with those pages.
+            { name: 'charts', test: /node_modules[\\/](recharts|d3-[a-z]+|victory-vendor|@reduxjs|redux|react-redux|immer|reselect|decimal\.js-light|es-toolkit|eventemitter3|internmap|tiny-invariant)[\\/]/, priority: 2 },
+            { name: 'dnd', test: /node_modules[\\/]@dnd-kit[\\/]/, priority: 2 },
+            { name: 'vendor', test: /node_modules/, priority: 1 },
           ],
         },
       },

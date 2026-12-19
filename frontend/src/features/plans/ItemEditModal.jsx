@@ -3,7 +3,7 @@ import { errorMessage } from '../../api/client'
 import { useUpdatePlanItem } from '../../api/queries'
 import { MEAL_TYPES } from '../library/catalogConfig'
 import { Button, Field, Input, Modal, Select, Textarea } from '../../ui'
-import { shortDate, shortTime, weekday } from './planDates'
+import { shortDate, shortTime, weekday } from '../../lib/dates'
 
 const EditForm = ({ planId, day, item, days, onClose }) => {
   const update = useUpdatePlanItem()

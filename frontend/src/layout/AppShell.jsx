@@ -136,7 +136,7 @@ const AppShell = () => {
 
           {/* The right column exists only while a page renders something into it. */}
           <div className='flex-1 xl:grid xl:grid-cols-1 xl:has-[>[data-aside]:not(:empty)]:grid-cols-[minmax(0,1fr)_20rem]'>
-            <main id='main' tabIndex={-1} className='min-w-0 pb-20 focus:outline-none lg:pb-0'>
+            <main id='main' tabIndex={-1} className='min-w-0 pb-20 focus:outline-none lg:pb-0 [&:has(+[data-aside]:not(:empty))]:pb-0'>
               <Outlet />
             </main>
             <div ref={setAsideNode} data-aside

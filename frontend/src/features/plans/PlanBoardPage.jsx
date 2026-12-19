@@ -15,7 +15,7 @@ import { ItemFace } from './PlanItemCard'
 import { PlanActions } from './PlanActions'
 import { planBadge } from './planLabels'
 import { QuickAddModal } from './QuickAddModal'
-import { dateRange, daysBetween, shortDate, toWeeks, todayIso, weekday } from './planDates'
+import { dateRange, daysBetween, shortDate, toWeeks, todayIso, weekday } from '../../lib/dates'
 
 /** Screen reader messages while dragging, in Vietnamese. */
 const dayLabel = (days, id) => {

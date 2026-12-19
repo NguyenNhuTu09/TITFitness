@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { Flame, NotebookPen, Plus, Utensils } from 'lucide-react'
 import { Button, StatusBadge, cn } from '../../ui'
-import { shortDate, todayIso, weekday } from './planDates'
+import { shortDate, todayIso, weekday } from '../../lib/dates'
 import { PlanItemCard } from './PlanItemCard'
 
 /** "450 / 1.200" — done against planned. */

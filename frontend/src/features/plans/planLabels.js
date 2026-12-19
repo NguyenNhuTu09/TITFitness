@@ -1,5 +1,5 @@
 import { CheckCircle2, CircleDot, Clock3 } from 'lucide-react'
-import { planPhase } from './planDates'
+import { planPhase } from '../../lib/dates'
 
 export const STATUS = {
   IN_PROGRESS: { label: 'Đang thực hiện', tone: 'accent', icon: CircleDot },

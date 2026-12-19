@@ -316,4 +316,51 @@ export const useTodayStats = () => useQuery({ queryKey: keys.stats.today(), quer
 export const useStatsRange = (from, to) =>
   useQuery({ queryKey: keys.stats.range(from, to), queryFn: () => statsApi.range(from, to) })
 
+/**
+ * Ticks or unticks an item from the dashboard: the today view changes at once, the server's numbers follow.
+ * mutate({ planId, dayId, itemId, done })
+ */
+export const useTickTodayItem = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ planId, dayId, itemId, done }) => planApi.updateItem(planId, dayId, itemId, { done }),
+    onMutate: async ({ itemId, done }) => {
+      const key = keys.stats.today()
+      await queryClient.cancelQueries({ queryKey: key })
+      const snapshot = queryClient.getQueryData(key)
+      if (snapshot) {
+        queryClient.setQueryData(key, {
+          ...snapshot,
+          items: snapshot.items.map((entry) => (entry.item.id === itemId
+            ? { ...entry, item: { ...entry.item, done, skipped: done ? false : entry.item.skipped } }
+            : entry)),
+        })
+      }
+      return { snapshot }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.snapshot) queryClient.setQueryData(keys.stats.today(), context.snapshot)
+    },
+    onSettled: (_day, _error, { planId }) => {
+      queryClient.invalidateQueries({ queryKey: keys.stats.all })
+      queryClient.invalidateQueries({ queryKey: keys.plans.days(planId) })
+      queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+      queryClient.invalidateQueries({ queryKey: keys.plans.detail(planId) })
+    },
+  })
+}
+
+/** Logs today's weight (logging again the same day replaces it). */
+export const useLogWeight = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (weightKg) => userApi.logWeight({ weightKg }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.stats.all })
+      queryClient.invalidateQueries({ queryKey: keys.me.body() })
+      queryClient.invalidateQueries({ queryKey: keys.me.energy() })
+    },
+  })
+}
+
 export const useEnergy = () => useQuery({ queryKey: keys.me.energy(), queryFn: userApi.energy })

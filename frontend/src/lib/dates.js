@@ -1,4 +1,4 @@
-/** Date helpers for plans. Dates are ISO strings (YYYY-MM-DD) in the user's time zone, like the API's. */
+/** Date helpers. Dates are ISO strings (YYYY-MM-DD) in the user's time zone, like the API's. */
 
 export const todayIso = () => new Date().toLocaleDateString('sv-SE')
 

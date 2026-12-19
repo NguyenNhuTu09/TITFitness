@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { CalendarDays } from 'lucide-react'
 import { Card, Progress, StatusBadge } from '../../ui'
-import { dateRange, daysBetween, planPhase, todayIso } from './planDates'
+import { dateRange, daysBetween, planPhase, todayIso } from '../../lib/dates'
 import { planBadge } from './planLabels'
 import { PlanActions } from './PlanActions'
 
