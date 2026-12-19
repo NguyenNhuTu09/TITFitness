@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import './dayFood.css'
+import './dayFood.scss'
 import { exerciseApi, foodApi, planApi } from '../../api/endpoints'
 import { errorMessage } from '../../api/client'
 import { formatDate } from '../Utils/format'

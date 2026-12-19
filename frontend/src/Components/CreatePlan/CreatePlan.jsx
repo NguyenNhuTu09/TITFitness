@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import './createPlan.css'
+import './createPlan.scss'
 import { useNavigate } from 'react-router-dom'
 import NavbarTwo from '../Common/NavbarTwo/NavbarTwo'
 import Loading from '../Common/Loading'

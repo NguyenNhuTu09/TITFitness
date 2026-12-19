@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import './login.css'
+import './login.scss'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Button from '@mui/material/Button'
 import Alert from '@mui/material/Alert'

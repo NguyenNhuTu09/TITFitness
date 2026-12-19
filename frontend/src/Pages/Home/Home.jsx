@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import './home.css'
+import './home.scss'
 import { Link } from 'react-router-dom'
 import Calendar from 'react-calendar'
 import 'react-calendar/dist/Calendar.css'
