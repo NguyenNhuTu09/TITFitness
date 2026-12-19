@@ -1,0 +1,47 @@
+# Runs the whole app locally: MongoDB, the Spring Boot API and the React app behind nginx.
+#   cp .env.example .env   # then set JWT_SECRET
+#   docker compose up --build
+# App: http://localhost:3000   API docs: http://localhost:3000/swagger-ui.html
+# Demo data (wipes the app collections in this Docker database, then exits):
+#   docker compose run --rm backend --spring.profiles.active=seed --app.seed.confirm-wipe=true
+name: titfitness
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-titfitness}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (at least 32 random bytes)}
+      # Image uploads need a real Cloudinary account; everything else works with this placeholder.
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-cloudinary://key:secret@demo}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+
+volumes:
+  mongo-data:

@@ -8,6 +8,28 @@ TIT Fitness is an application that helps users share and learn how to create hea
 - Database: MongoDB
 - Other: Cloudinary
 
+### Quick start with Docker
+
+Runs MongoDB, the API and the web app with one command. Needs [Docker](https://docs.docker.com/get-docker/) only.
+
+```bash
+cp .env.example .env      # then set JWT_SECRET, e.g. openssl rand -base64 48
+docker compose up --build
+```
+
+- App: http://localhost:3000 (nginx serves the React build and forwards `/api` to the backend)
+- API docs: http://localhost:3000/swagger-ui.html
+- Health check: http://localhost:8080/actuator/health
+
+Load demo data into the Docker database (wipes the app collections there, then exits):
+
+```bash
+docker compose run --rm backend --spring.profiles.active=seed --app.seed.confirm-wipe=true
+```
+
+Image uploads need a real `CLOUDINARY_URL` in `.env`; everything else works without it.
+`docker compose down -v` stops everything and deletes the Docker database.
+
 ### Prerequisites
 
 Ensure you have the following installed:
