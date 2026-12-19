@@ -56,9 +56,10 @@ Ensure you have the following installed:
 
 4. Optional: if the backend is not on `http://localhost:8080`, copy `.env.example` to `.env.local` and set `VITE_API_URL`.
 
-5. Check the code and the production build:
+5. Check the code, run the tests and the production build:
     ```bash
     npm run lint
+    npm test
     npm run build
     ```
 
@@ -118,6 +119,17 @@ Unit tests need nothing else. The integration tests in `src/test/java/com/titfit
 MongoDB 8 in Docker with [Testcontainers](https://testcontainers.com), so Docker must be running. They call the
 API over HTTP with real JWTs and cover the auth flow (register, login, refresh rotation, logout), foods and plans,
 including that one user cannot change or read another user's data.
+
+### Frontend tests
+
+```bash
+cd frontend
+npm test          # Vitest + Testing Library: helpers, the create/edit forms, login
+npm run e2e       # Playwright against the built app and a real backend with demo data
+```
+
+The end-to-end tests need MongoDB and the backend running with the demo data; [frontend/e2e/README.md](frontend/e2e/README.md)
+has the steps. CI runs both on every pull request.
 
 ### Database indexes
 
