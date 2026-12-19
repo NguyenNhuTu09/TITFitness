@@ -8,9 +8,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 
 import com.titfitness.common.exception.ResourceNotFoundException;
+import com.titfitness.common.reaction.Reaction;
+import com.titfitness.common.reaction.ReactionResponse;
+import com.titfitness.common.reaction.ReactionService;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.common.web.CatalogFilters;
 import com.titfitness.common.web.CatalogSearch;
@@ -31,10 +35,26 @@ public class ExerciseService {
      private final ExerciseRepository exerciseRepository;
      private final UserService userService;
      private final MongoTemplate mongoTemplate;
+     private final ReactionService reactionService;
 
      /** One page of exercises that match every given filter; {@code null} filters are ignored. */
-     public PageResponse<ExerciseResponse> find(ExerciseFilter filter, String sort, Pageable pageable) {
+     /**
+      * @param viewerId the caller, or {@code null} when anonymous; needed for the liked / saved filters and for
+      *                 likedByMe / savedByMe
+      */
+     public PageResponse<ExerciseResponse> find(ExerciseFilter filter, String sort, Pageable pageable, String viewerId) {
           List<Criteria> criteria = new ArrayList<>();
+          if (filter.liked() || filter.saved()) {
+               if (viewerId == null) {
+                    throw new AuthenticationCredentialsNotFoundException("Log in to see what you liked or saved");
+               }
+               if (filter.liked()) {
+                    criteria.add(ReactionService.by(Reaction.LIKE, viewerId));
+               }
+               if (filter.saved()) {
+                    criteria.add(ReactionService.by(Reaction.SAVE, viewerId));
+               }
+          }
           if (filter.type() != null) {
                criteria.add(Criteria.where("typeExer").is(filter.type()));
           }
@@ -51,25 +71,30 @@ public class ExerciseService {
           boolean hasText = filter.q() != null;
           Page<Exercise> page = CatalogSearch.find(mongoTemplate, Exercise.class, criteria, filter.q(),
                     CatalogSort.parse(sort, hasText), "nameExer", pageable);
-          return PageResponse.from(page, this::toResponses);
+          return PageResponse.from(page, items -> toResponses(items, viewerId));
      }
 
-     public ExerciseResponse findById(String id) {
-          return toResponse(getExercise(id));
+     public ExerciseResponse findById(String id, String viewerId) {
+          return toResponse(getExercise(id), viewerId);
      }
 
      public ExerciseResponse create(ExerciseRequest request, CurrentUser currentUser) {
           Exercise exercise = new Exercise();
           exercise.setUserId(currentUser.id());
           apply(request, exercise);
-          return toResponse(exerciseRepository.save(exercise));
+          return toResponse(exerciseRepository.save(exercise), currentUser.id());
      }
 
      public ExerciseResponse update(String id, ExerciseRequest request, CurrentUser currentUser) {
           Exercise exercise = getExercise(id);
           currentUser.requireOwnerOrAdmin(exercise.getUserId());
           apply(request, exercise);
-          return toResponse(exerciseRepository.save(exercise));
+          return toResponse(exerciseRepository.save(exercise), currentUser.id());
+     }
+
+     /** Like / unlike or save / unsave; idempotent. */
+     public ReactionResponse react(String id, Reaction reaction, String userId, boolean on) {
+          return reactionService.set(Exercise.class, id, reaction, userId, on);
      }
 
      public void delete(String id, CurrentUser currentUser) {
@@ -83,15 +108,15 @@ public class ExerciseService {
                     .orElseThrow(() -> new ResourceNotFoundException("Exercise " + id + " not found"));
      }
 
-     private ExerciseResponse toResponse(Exercise exercise) {
-          return toResponses(List.of(exercise)).getFirst();
+     private ExerciseResponse toResponse(Exercise exercise, String viewerId) {
+          return toResponses(List.of(exercise), viewerId).getFirst();
      }
 
-     private List<ExerciseResponse> toResponses(List<Exercise> exercises) {
+     private List<ExerciseResponse> toResponses(List<Exercise> exercises, String viewerId) {
           Map<String, PublicUserResponse> authors = userService.publicProfiles(
                     exercises.stream().map(Exercise::getUserId).toList());
           return exercises.stream()
-                    .map(exercise -> ExerciseResponse.from(exercise, authors.get(exercise.getUserId())))
+                    .map(exercise -> ExerciseResponse.from(exercise, authors.get(exercise.getUserId()), viewerId))
                     .toList();
      }
 

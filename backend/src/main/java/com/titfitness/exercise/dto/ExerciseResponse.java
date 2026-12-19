@@ -21,10 +21,14 @@ public record ExerciseResponse(
           String descExer,
           List<Exercise.Processing> processing,
           int likeCount,
+          int saveCount,
+          boolean likedByMe,
+          boolean savedByMe,
           Instant createdAt,
           Instant updatedAt) {
 
-     public static ExerciseResponse from(Exercise exercise, PublicUserResponse author) {
+     /** @param viewerId the caller, or {@code null} when anonymous (then likedByMe and savedByMe are false) */
+     public static ExerciseResponse from(Exercise exercise, PublicUserResponse author, String viewerId) {
           return new ExerciseResponse(
                     exercise.getId(),
                     author,
@@ -39,7 +43,10 @@ public record ExerciseResponse(
                     exercise.getTargetAudience(),
                     exercise.getDescExer(),
                     exercise.getProcessing() == null ? List.of() : exercise.getProcessing(),
-                    exercise.getLikes() == null ? 0 : exercise.getLikes().size(),
+                    exercise.likeCount(),
+                    exercise.saveCount(),
+                    exercise.likedBy(viewerId),
+                    exercise.savedBy(viewerId),
                     exercise.getCreatedAt(),
                     exercise.getUpdatedAt());
      }

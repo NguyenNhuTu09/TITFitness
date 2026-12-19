@@ -27,7 +27,7 @@ export const userApi = {
 }
 
 export const foodApi = {
-  /** One page: { items, page, size, totalItems, totalPages, hasNext }. Params: q, type, country, minCalo, maxCalo, author, sort, page, size. */
+  /** One page: { items, page, size, totalItems, totalPages, hasNext }. Params: q, type, country, minCalo, maxCalo, author, liked, saved, sort, page, size. */
   find: (params) => data(api.get('/foods', { params })),
   findAll: () => allPages('/foods'),
   /** Whole-word search in name, ingredients and description; accents optional ("pho" finds "Phở"). */
@@ -38,13 +38,19 @@ export const foodApi = {
   remove: (id) => api.delete(`/foods/${id}`),
   like: (id) => data(api.put(`/foods/${id}/like`)),
   unlike: (id) => data(api.delete(`/foods/${id}/like`)),
+  save: (id) => data(api.put(`/foods/${id}/save`)),
+  unsave: (id) => data(api.delete(`/foods/${id}/save`)),
 }
 
 export const exerciseApi = {
-  /** One page. Params: q, type, difficulty, minCalo, maxCalo, maxTime, author, sort, page, size. */
+  /** One page. Params: q, type, difficulty, minCalo, maxCalo, maxTime, author, liked, saved, sort, page, size. */
   find: (params) => data(api.get('/exercises', { params })),
   findAll: () => allPages('/exercises'),
   findById: (id) => data(api.get(`/exercises/${id}`)),
+  like: (id) => data(api.put(`/exercises/${id}/like`)),
+  unlike: (id) => data(api.delete(`/exercises/${id}/like`)),
+  save: (id) => data(api.put(`/exercises/${id}/save`)),
+  unsave: (id) => data(api.delete(`/exercises/${id}/save`)),
 }
 
 export const planApi = {

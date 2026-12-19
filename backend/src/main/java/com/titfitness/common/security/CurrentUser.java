@@ -14,6 +14,11 @@ public record CurrentUser(String id, Set<String> roles) {
           return new CurrentUser(jwt.getSubject(), roles == null ? Set.of() : Set.copyOf(roles));
      }
 
+     /** The caller's id on a route that also allows anonymous access; {@code null} when there is no token. */
+     public static String idOrNull(Jwt jwt) {
+          return jwt == null ? null : jwt.getSubject();
+     }
+
      public boolean isAdmin() {
           return roles.contains("ADMIN");
      }
