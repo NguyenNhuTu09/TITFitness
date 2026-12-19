@@ -120,7 +120,7 @@ export const AddToPlanModal = ({ config, item, open, onClose }) => {
       {plans.data?.length === 0 && (
         <EmptyState icon={CalendarPlus} title='Bạn chưa có kế hoạch nào'
           description='Tạo một kế hoạch trước, rồi thêm món ăn và bài tập vào từng ngày.'
-          action={<Button as={Link} to='/app/user/plan' size='sm'>Tạo kế hoạch</Button>} />
+          action={<Button as={Link} to='/app/plans?new=1' size='sm'>Tạo kế hoạch</Button>} />
       )}
       {plans.data?.length > 0 && open && <PlanForm config={config} item={item} plans={plans.data} onDone={onClose} />}
     </Modal>

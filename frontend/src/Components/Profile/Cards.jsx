@@ -39,7 +39,7 @@ export const ExerciseCard = ({ exercise }) => (
 )
 
 export const PlanCard = ({ plan }) => (
-  <Link className='link plan-1' to={`/app/user/plan/create/${plan.id}`}>
+  <Link className='link plan-1' to={`/app/plans/${plan.id}`}>
     <p className='d-flex flex-row justify-content-between align-items-center fw-bold'>{plan.planName}</p>
     <p className='d-flex flex-row justify-content-between align-items-center'>Bắt đầu <span>{formatDate(plan.dayStart)}</span></p>
     <p className='d-flex flex-row justify-content-between align-items-center'>Kết thúc<span>{formatDate(plan.dayEnd)}</span></p>

@@ -87,7 +87,7 @@ export const planApi = {
   updateDay: (planId, dayId, body) => data(api.put(`/plans/${planId}/days/${dayId}`, body)),
   /** Adds a meal ({ kind: 'MEAL', refId: foodId, mealType, servings }) or a workout ({ kind: 'WORKOUT', refId, minutes }); returns the day. */
   addItem: (planId, dayId, body) => data(api.post(`/plans/${planId}/days/${dayId}/items`, body)),
-  /** Ticks (done), changes amounts or time, or moves the item to another day (dayId); returns the day. */
+  /** Changes { done, skipped, mealType, servings, minutes, time, note } or moves the item to another day (dayId); returns that day. */
   updateItem: (planId, dayId, itemId, body) => data(api.patch(`/plans/${planId}/days/${dayId}/items/${itemId}`, body)),
   removeItem: (planId, dayId, itemId) => data(api.delete(`/plans/${planId}/days/${dayId}/items/${itemId}`)),
 }

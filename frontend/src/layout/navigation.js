@@ -6,7 +6,7 @@ import { CalendarDays, ChartLine, Dumbbell, LayoutDashboard, UserRound, Utensils
  */
 export const navigation = (user) => [
   { to: '/app/home', label: 'Dashboard', icon: LayoutDashboard, mobile: true },
-  { to: '/app/user/plan', label: 'Kế hoạch', icon: CalendarDays, mobile: true },
+  { to: '/app/plans', label: 'Kế hoạch', icon: CalendarDays, mobile: true },
   { to: '/app/menu', label: 'Món ăn', icon: UtensilsCrossed, mobile: true },
   { to: '/app/exercises', label: 'Bài tập', icon: Dumbbell, mobile: true },
   { to: '/app/discover', label: 'Theo dõi', icon: ChartLine, mobile: false },

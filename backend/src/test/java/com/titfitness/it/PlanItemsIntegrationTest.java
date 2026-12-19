@@ -102,6 +102,36 @@ class PlanItemsIntegrationTest extends IntegrationTest {
      }
 
      @Test
+     void skippedItemsLeaveThePlannedCaloriesAndTheProgress() throws Exception {
+          String lunch = itemId(addMeal(day1, "LUNCH", 1.0, "12:00"));
+          String dinner = itemId(addMeal(day1, "DINNER", 1.0, "19:00"));
+          mockMvc.perform(as(owner, json(patch(items(day1) + "/" + lunch), "{\"done\":true}")))
+                    .andExpect(status().isOk());
+
+          mockMvc.perform(as(owner, json(patch(items(day1) + "/" + dinner), "{\"skipped\":true}")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[1].skipped").value(true))
+                    .andExpect(jsonPath("$.plannedCaloIn").value(450))
+                    .andExpect(jsonPath("$.itemCount").value(1))
+                    .andExpect(jsonPath("$.skippedCount").value(1));
+          mockMvc.perform(as(owner, get("/api/v1/plans/" + planId)))
+                    .andExpect(jsonPath("$.itemCount").value(1))
+                    .andExpect(jsonPath("$.progress").value(100));
+
+          // Ticking a skipped item un-skips it; skipping a done item un-ticks it.
+          mockMvc.perform(as(owner, json(patch(items(day1) + "/" + dinner), "{\"done\":true}")))
+                    .andExpect(jsonPath("$.items[1].skipped").value(false))
+                    .andExpect(jsonPath("$.items[1].done").value(true))
+                    .andExpect(jsonPath("$.skippedCount").value(0));
+          mockMvc.perform(as(owner, json(patch(items(day1) + "/" + lunch), "{\"skipped\":true}")))
+                    .andExpect(jsonPath("$.items[0].done").value(false))
+                    .andExpect(jsonPath("$.items[0].doneAt").doesNotExist())
+                    .andExpect(jsonPath("$.caloIn").value(450));
+          mockMvc.perform(as(owner, json(patch(items(day1) + "/" + lunch), "{\"done\":true,\"skipped\":true}")))
+                    .andExpect(status().isBadRequest());
+     }
+
+     @Test
      void changingTheAmountRecalculatesCalories() throws Exception {
           String meal = itemId(addMeal(day1, "LUNCH", 1.0, null));
 

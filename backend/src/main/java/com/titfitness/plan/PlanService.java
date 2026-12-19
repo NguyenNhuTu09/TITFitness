@@ -205,9 +205,22 @@ public class PlanService {
      }
 
      private void apply(PlanItemUpdateRequest request, PlanItem item) {
+          if (Boolean.TRUE.equals(request.done()) && Boolean.TRUE.equals(request.skipped())) {
+               throw new IllegalArgumentException("an item can't be done and skipped at once");
+          }
           if (request.done() != null && request.done() != item.isDone()) {
                item.setDone(request.done());
                item.setDoneAt(request.done() ? Instant.now(clock) : null);
+               if (request.done()) {
+                    item.setSkipped(false);
+               }
+          }
+          if (request.skipped() != null) {
+               item.setSkipped(request.skipped());
+               if (request.skipped()) {
+                    item.setDone(false);
+                    item.setDoneAt(null);
+               }
           }
           if (request.time() != null) {
                item.setTime(request.time());
@@ -253,7 +266,7 @@ public class PlanService {
           int done = 0;
           for (DayPlan day : days) {
                if (day.getItems() != null) {
-                    items += day.getItems().size();
+                    items += (int) day.getItems().stream().filter(PlanItem::isPlanned).count();
                     done += (int) day.getItems().stream().filter(PlanItem::isDone).count();
                }
           }

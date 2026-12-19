@@ -199,13 +199,13 @@ const Home = () => {
                   </Link>
                   <div className='plan-now d-flex flex-column'>
                     {currentPlan ? (
-                      <Link className='link' to={`/app/user/plan/create/${currentPlan.id}`}>
+                      <Link className='link' to={`/app/plans/${currentPlan.id}`}>
                         <p className='fw-bold'>{currentPlan.planName}</p>
                         <p className='d-flex flex-row justify-content-between'>Bắt đầu<span>{formatDate(currentPlan.dayStart)}</span></p>
                         <div className='status fw-bold'>{PLAN_STATUS_LABEL[currentPlan.status] ?? currentPlan.status}</div>
                       </Link>
                     ) : (
-                      <Link className='link' to='/app/user/plan'><p className='fw-bold'>+ Tạo kế hoạch đầu tiên</p></Link>
+                      <Link className='link' to='/app/plans?new=1'><p className='fw-bold'>+ Tạo kế hoạch đầu tiên</p></Link>
                     )}
                   </div>
                 </div>
@@ -222,7 +222,7 @@ const Home = () => {
                       <p className='caterogy d-flex flex-row justify-content-end fw-bold'>{plan.planName}</p>
                       <p className='food-name d-flex flex-row justify-content-between'>Bắt đầu<span>{formatDate(plan.dayStart)}</span></p>
                       <p className='calo d-flex flex-row justify-content-between'>{formatDate(plan.dayEnd)}
-                        <Link className='link' to={`/app/user/plan/create/${plan.id}`}>Chi tiết <Arrow /></Link>
+                        <Link className='link' to={`/app/plans/${plan.id}`}>Chi tiết <Arrow /></Link>
                       </p>
                     </div>
                   </div>
