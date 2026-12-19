@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 import com.titfitness.user.Role;
+import com.titfitness.user.body.dto.BodyProfileResponse;
 import com.titfitness.user.User;
 
 /** Full profile, only returned to the user themselves (or an admin). Never contains the password hash. */
@@ -18,6 +19,7 @@ public record UserResponse(
           String address,
           String avatar,
           Role role,
+          BodyProfileResponse body,
           Instant createdAt) {
 
      public static UserResponse from(User user) {
@@ -32,6 +34,7 @@ public record UserResponse(
                     user.getAddress(),
                     user.getAvatar(),
                     user.getRole(),
+                    BodyProfileResponse.from(user.getBody()),
                     user.getCreatedAt());
      }
 }

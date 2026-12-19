@@ -6,6 +6,7 @@ import com.titfitness.common.config.MongoIndexInitializer;
 import com.titfitness.exercise.Exercise;
 import com.titfitness.food.Food;
 import com.titfitness.plan.DayPlan;
+import com.titfitness.user.body.BodyLog;
 import com.titfitness.plan.Plan;
 import com.titfitness.user.User;
 import java.time.Clock;
@@ -35,7 +36,7 @@ class DemoDataSeeder {
 
      /** Order matters only for readability of the log; there are no foreign keys in MongoDB. */
      static final List<Class<?>> WIPED_TYPES = List.of(
-               RefreshToken.class, DayPlan.class, Plan.class, Food.class, Exercise.class, User.class);
+               RefreshToken.class, BodyLog.class, DayPlan.class, Plan.class, Food.class, Exercise.class, User.class);
 
      private final MongoTemplate mongoTemplate;
      private final PasswordService passwordService;
@@ -66,6 +67,7 @@ class DemoDataSeeder {
           insert(inserted, data.exercises(), Exercise.class);
           insert(inserted, data.plans(), Plan.class);
           insert(inserted, data.dayPlans(), DayPlan.class);
+          insert(inserted, data.bodyLogs(), BodyLog.class);
 
           List<String> emails = data.users().stream().map(User::getEmail).toList();
           return new Result(deleted, droppedIndexes, inserted, emails);

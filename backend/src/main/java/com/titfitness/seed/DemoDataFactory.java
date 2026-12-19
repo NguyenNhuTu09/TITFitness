@@ -7,6 +7,10 @@ import com.titfitness.plan.Plan;
 import com.titfitness.plan.PlanStatus;
 import com.titfitness.user.Role;
 import com.titfitness.user.User;
+import com.titfitness.user.body.ActivityLevel;
+import com.titfitness.user.body.BodyLog;
+import com.titfitness.user.body.BodyProfile;
+import com.titfitness.user.body.Goal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -31,7 +35,7 @@ import org.bson.types.ObjectId;
 class DemoDataFactory {
 
      record DemoData(List<User> users, List<Food> foods, List<Exercise> exercises, List<Plan> plans,
-               List<DayPlan> dayPlans) {
+               List<DayPlan> dayPlans, List<BodyLog> bodyLogs) {
      }
 
      private final String passwordHash;
@@ -68,7 +72,43 @@ class DemoDataFactory {
                addPlan(plans, dayPlans, ownerId, done, today.minusDays(45), today.minusDays(32),
                          PlanStatus.COMPLETED);
           }
-          return new DemoData(users, foods, exercises, plans, dayPlans);
+          List<BodyLog> bodyLogs = new ArrayList<>();
+          for (int i = 0; i < members.size(); i++) {
+               bodyLogs.addAll(bodyProfileAndLogs(members.get(i), BODIES.get(i % BODIES.size())));
+          }
+          return new DemoData(users, foods, exercises, plans, dayPlans, bodyLogs);
+     }
+
+     /** Height, starting weight, activity, goal, weekly weight change (kg) for the regular demo users. */
+     private record DemoBody(int heightCm, double startKg, ActivityLevel activity, Goal goal, double weeklyChangeKg) {
+     }
+
+     private static final List<DemoBody> BODIES = List.of(
+               new DemoBody(158, 58.0, ActivityLevel.LIGHT, Goal.LOSE_WEIGHT, -0.4),
+               new DemoBody(172, 64.0, ActivityLevel.ACTIVE, Goal.GAIN_MUSCLE, 0.25),
+               new DemoBody(163, 55.0, ActivityLevel.MODERATE, Goal.MAINTAIN, 0.0),
+               new DemoBody(176, 82.0, ActivityLevel.SEDENTARY, Goal.LOSE_WEIGHT, -0.5));
+
+     /** Sets the user's body profile and adds a weight entry every 3 days over the last 8 weeks. */
+     private List<BodyLog> bodyProfileAndLogs(User user, DemoBody demo) {
+          List<BodyLog> logs = new ArrayList<>();
+          double weight = demo.startKg();
+          for (int daysAgo = 56; daysAgo >= 0; daysAgo -= 3) {
+               weight += demo.weeklyChangeKg() * 3 / 7 + (random.nextDouble() - 0.5) * 0.4;
+               BodyLog log = new BodyLog();
+               log.setId(newId());
+               log.setUserId(user.getId());
+               log.setDate(today.minusDays(daysAgo));
+               log.setWeightKg(Math.round(weight * 10) / 10.0);
+               logs.add(log);
+          }
+          BodyProfile body = new BodyProfile();
+          body.setHeightCm(demo.heightCm());
+          body.setWeightKg(logs.getLast().getWeightKg());
+          body.setActivityLevel(demo.activity());
+          body.setGoal(demo.goal());
+          user.setBody(body);
+          return logs;
      }
 
      private User user(SeedCatalog.DemoUser demo) {

@@ -70,6 +70,14 @@ public class RefreshTokenService {
                     .ifPresent(token -> revokeFamily(token.getFamily(), Instant.now()));
      }
 
+     /** Ends every session of the user, e.g. after a password change. */
+     public void revokeAll(String userId) {
+          mongoTemplate.updateMulti(
+                    Query.query(Criteria.where("userId").is(userId).and("revokedAt").isNull()),
+                    new Update().set("revokedAt", Instant.now()),
+                    RefreshToken.class);
+     }
+
      private String issue(String userId, String family) {
           byte[] bytes = new byte[32];
           RANDOM.nextBytes(bytes);
