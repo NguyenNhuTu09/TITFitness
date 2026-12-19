@@ -49,7 +49,7 @@ const User = () => {
             <div className='title-info'>
               <p className='fs-5 fw-bold d-flex flex-row align-items-center'>
                 {user.lastFirstName}
-                {user.role === 'ADMIN' && <span className='authen material-symbols-outlined' title='Quản trị viên'>verified</span>}
+                {user.role === 'Admin' && <span className='authen material-symbols-outlined' title='Quản trị viên'>verified</span>}
               </p>
               <p className='fs-6'>{user.userName}</p>
             </div>

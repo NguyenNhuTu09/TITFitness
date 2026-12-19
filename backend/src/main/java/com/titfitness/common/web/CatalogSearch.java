@@ -11,7 +11,6 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.TextCriteria;
 
 /**
@@ -34,21 +33,9 @@ public final class CatalogSearch {
       */
      public static <T> Page<T> find(MongoTemplate mongoTemplate, Class<T> type, List<Criteria> filters, String text,
                CatalogSort sort, String nameField, Pageable pageable) {
-          Criteria criteria = filters.isEmpty() ? new Criteria() : new Criteria().andOperator(filters);
-          boolean hasText = text != null && !text.isBlank();
-
-          Query countQuery = Query.query(criteria);
-          Document match = new Document(criteria.getCriteriaObject());
-          if (hasText) {
-               // Typed accents are meant: "bơ" (avocado) must not find "bò" (beef). Without accents, "bo" finds both.
-               TextCriteria textCriteria = TextCriteria.forDefaultLanguage()
-                         .matching(text.trim())
-                         .diacriticSensitive(hasAccents(text));
-               countQuery.addCriteria(textCriteria);
-               match.putAll(textCriteria.getCriteriaObject());
-          }
+          Document match = match(filters, text);
           String collection = mongoTemplate.getCollectionName(type);
-          long total = mongoTemplate.count(countQuery, collection);
+          long total = mongoTemplate.getCollection(collection).countDocuments(match);
 
           List<AggregationOperation> stages = new ArrayList<>();
           stages.add(context -> new Document("$match", match));
@@ -77,6 +64,22 @@ public final class CatalogSearch {
           List<T> items = mongoTemplate.aggregate(Aggregation.newAggregation(stages), collection, type)
                     .getMappedResults();
           return new PageImpl<>(items, pageable, total);
+     }
+
+     /**
+      * The $match document for the filters (combined with AND) and the text search, using stored field names.
+      * Typed accents are meant: "bơ" (avocado) must not find "bò" (beef). Without accents, "bo" finds both.
+      */
+     public static Document match(List<Criteria> filters, String text) {
+          Criteria criteria = filters.isEmpty() ? new Criteria() : new Criteria().andOperator(filters);
+          Document match = new Document(criteria.getCriteriaObject());
+          if (text != null && !text.isBlank()) {
+               match.putAll(TextCriteria.forDefaultLanguage()
+                         .matching(text.trim())
+                         .diacriticSensitive(hasAccents(text))
+                         .getCriteriaObject());
+          }
+          return match;
      }
 
      /** True if the text has a letter outside plain ASCII, e.g. a Vietnamese accent. */

@@ -19,6 +19,7 @@ import com.titfitness.common.reaction.ReactionResponse;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.common.web.PageParams;
 import com.titfitness.common.web.PageResponse;
+import com.titfitness.exercise.dto.ExerciseFacets;
 import com.titfitness.exercise.dto.ExerciseFilter;
 import com.titfitness.exercise.dto.ExerciseRequest;
 import com.titfitness.exercise.dto.ExerciseResponse;
@@ -60,6 +61,27 @@ public class ExerciseController {
           return exerciseService.find(
                     new ExerciseFilter(q, type, difficulty, minCalo, maxCalo, maxTime, author, liked, saved), sort,
                     PageParams.of(page, size), CurrentUser.idOrNull(jwt));
+     }
+
+     /**
+      * How many exercises each filter chip would give (types, difficulties, calorie ranges), counting each group under
+      * the other active filters. Takes the same filters as the list.
+      */
+     @GetMapping("/facets")
+     public ExerciseFacets facets(
+               @RequestParam(required = false) @Size(max = 100) String q,
+               @RequestParam(required = false) String type,
+               @RequestParam(required = false) String difficulty,
+               @RequestParam(required = false) Integer minCalo,
+               @RequestParam(required = false) Integer maxCalo,
+               @RequestParam(required = false) Integer maxTime,
+               @RequestParam(required = false) String author,
+               @RequestParam(defaultValue = "false") boolean liked,
+               @RequestParam(defaultValue = "false") boolean saved,
+               @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.facets(
+                    new ExerciseFilter(q, type, difficulty, minCalo, maxCalo, maxTime, author, liked, saved),
+                    CurrentUser.idOrNull(jwt));
      }
 
      @GetMapping("/{id}")

@@ -19,6 +19,7 @@ import com.titfitness.common.reaction.ReactionResponse;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.common.web.PageParams;
 import com.titfitness.common.web.PageResponse;
+import com.titfitness.food.dto.FoodFacets;
 import com.titfitness.food.dto.FoodFilter;
 import com.titfitness.food.dto.FoodRequest;
 import com.titfitness.food.dto.FoodResponse;
@@ -59,6 +60,25 @@ public class FoodController {
                @AuthenticationPrincipal Jwt jwt) {
           return foodService.find(new FoodFilter(q, type, country, minCalo, maxCalo, author, liked, saved), sort,
                     PageParams.of(page, size), CurrentUser.idOrNull(jwt));
+     }
+
+     /**
+      * How many foods each filter chip would give (types, countries, calorie ranges), counting each group under the
+      * other active filters. Takes the same filters as the list.
+      */
+     @GetMapping("/facets")
+     public FoodFacets facets(
+               @RequestParam(required = false) @Size(max = 100) String q,
+               @RequestParam(required = false) String type,
+               @RequestParam(required = false) String country,
+               @RequestParam(required = false) Integer minCalo,
+               @RequestParam(required = false) Integer maxCalo,
+               @RequestParam(required = false) String author,
+               @RequestParam(defaultValue = "false") boolean liked,
+               @RequestParam(defaultValue = "false") boolean saved,
+               @AuthenticationPrincipal Jwt jwt) {
+          return foodService.facets(new FoodFilter(q, type, country, minCalo, maxCalo, author, liked, saved),
+                    CurrentUser.idOrNull(jwt));
      }
 
      @GetMapping("/{id}")

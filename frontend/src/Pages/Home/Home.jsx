@@ -194,7 +194,7 @@ const Home = () => {
                     <img className='tu-img' src={avatarOf(user)} alt={user.userName} />
                     <div className='d-flex flex-column'>
                       <p className='fs-5 fw-bold'>{user.lastFirstName}</p>
-                      <p className='fs-6'>{user.role === 'ADMIN' ? 'Quản trị viên' : 'Người dùng'}</p>
+                      <p className='fs-6'>{user.role === 'Admin' ? 'Quản trị viên' : 'Người dùng'}</p>
                     </div>
                   </Link>
                   <div className='plan-now d-flex flex-column'>

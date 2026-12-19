@@ -1,6 +1,7 @@
 package com.titfitness.exercise;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,10 +17,12 @@ import com.titfitness.common.reaction.Reaction;
 import com.titfitness.common.reaction.ReactionResponse;
 import com.titfitness.common.reaction.ReactionService;
 import com.titfitness.common.security.CurrentUser;
+import com.titfitness.common.web.CatalogFacets;
 import com.titfitness.common.web.CatalogFilters;
 import com.titfitness.common.web.CatalogSearch;
 import com.titfitness.common.web.CatalogSort;
 import com.titfitness.common.web.PageResponse;
+import com.titfitness.exercise.dto.ExerciseFacets;
 import com.titfitness.exercise.dto.ExerciseFilter;
 import com.titfitness.exercise.dto.ExerciseRequest;
 import com.titfitness.exercise.dto.ExerciseResponse;
@@ -32,6 +35,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ExerciseService {
 
+     /** Calorie chips of the exercise library (kcal burned in the exercise's time, both bounds inclusive). */
+     static final List<CatalogFacets.CalorieRange> CALORIE_RANGES = List.of(
+               new CatalogFacets.CalorieRange("UNDER_50", null, 49),
+               new CatalogFacets.CalorieRange("FROM_50_TO_100", 50, 100),
+               new CatalogFacets.CalorieRange("OVER_100", 101, null));
+
+
      private final ExerciseRepository exerciseRepository;
      private final UserService userService;
      private final MongoTemplate mongoTemplate;
@@ -43,35 +53,52 @@ public class ExerciseService {
       *                 likedByMe / savedByMe
       */
      public PageResponse<ExerciseResponse> find(ExerciseFilter filter, String sort, Pageable pageable, String viewerId) {
-          List<Criteria> criteria = new ArrayList<>();
+          CatalogFacets.Filters filters = filters(filter, viewerId);
+          Page<Exercise> page = CatalogSearch.find(mongoTemplate, Exercise.class, filters.all(), filter.q(),
+                    CatalogSort.parse(sort, filter.q() != null), "nameExer", pageable);
+          return PageResponse.from(page, items -> toResponses(items, viewerId));
+     }
+
+     /** Counts for the filter chips: types, difficulties and calorie ranges, under the other active filters. */
+     public ExerciseFacets facets(ExerciseFilter filter, String viewerId) {
+          CatalogFacets.Filters filters = filters(filter, viewerId);
+          String collection = mongoTemplate.getCollectionName(Exercise.class);
+          return new ExerciseFacets(
+                    CatalogFacets.total(mongoTemplate, collection, filters),
+                    CatalogFacets.countBy(mongoTemplate, collection, filters, "type", "typeExer"),
+                    CatalogFacets.countBy(mongoTemplate, collection, filters, "difficulty", "difficulty"),
+                    CatalogFacets.countCalories(mongoTemplate, collection, filters, "calories", CALORIE_RANGES));
+     }
+
+     /**
+      * The filters of a request, split by dimension so the facets can leave one out.
+      * The liked / saved filters need a login.
+      */
+     private CatalogFacets.Filters filters(ExerciseFilter filter, String viewerId) {
+          List<Criteria> base = new ArrayList<>();
           if (filter.liked() || filter.saved()) {
                if (viewerId == null) {
                     throw new AuthenticationCredentialsNotFoundException("Log in to see what you liked or saved");
                }
                if (filter.liked()) {
-                    criteria.add(ReactionService.by(Reaction.LIKE, viewerId));
+                    base.add(ReactionService.by(Reaction.LIKE, viewerId));
                }
                if (filter.saved()) {
-                    criteria.add(ReactionService.by(Reaction.SAVE, viewerId));
+                    base.add(ReactionService.by(Reaction.SAVE, viewerId));
                }
           }
-          if (filter.type() != null) {
-               criteria.add(Criteria.where("typeExer").is(filter.type()));
-          }
-          if (filter.difficulty() != null) {
-               criteria.add(Criteria.where("difficulty").is(filter.difficulty()));
+          if (filter.authorId() != null) {
+               base.add(Criteria.where("userID").is(filter.authorId()));
           }
           if (filter.maxTime() != null) {
-               criteria.add(Criteria.where("time").lte(filter.maxTime()));
+               base.add(Criteria.where("time").lte(filter.maxTime()));
           }
-          if (filter.authorId() != null) {
-               criteria.add(Criteria.where("userID").is(filter.authorId()));
-          }
-          CatalogFilters.calorieRange(filter.minCalo(), filter.maxCalo()).ifPresent(criteria::add);
-          boolean hasText = filter.q() != null;
-          Page<Exercise> page = CatalogSearch.find(mongoTemplate, Exercise.class, criteria, filter.q(),
-                    CatalogSort.parse(sort, hasText), "nameExer", pageable);
-          return PageResponse.from(page, items -> toResponses(items, viewerId));
+          Map<String, Criteria> dimensions = new LinkedHashMap<>();
+          dimensions.put("type", filter.type() == null ? null : Criteria.where("typeExer").is(filter.type()));
+          dimensions.put("difficulty",
+                    filter.difficulty() == null ? null : Criteria.where("difficulty").is(filter.difficulty()));
+          dimensions.put("calories", CatalogFilters.calorieRange(filter.minCalo(), filter.maxCalo()).orElse(null));
+          return new CatalogFacets.Filters(base, dimensions, filter.q());
      }
 
      public ExerciseResponse findById(String id, String viewerId) {
