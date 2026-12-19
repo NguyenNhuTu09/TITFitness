@@ -14,13 +14,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.titfitness.common.reaction.Reaction;
+import com.titfitness.common.reaction.ReactionResponse;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.common.web.PageParams;
 import com.titfitness.common.web.PageResponse;
 import com.titfitness.food.dto.FoodFilter;
 import com.titfitness.food.dto.FoodRequest;
 import com.titfitness.food.dto.FoodResponse;
-import com.titfitness.food.dto.LikeResponse;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -38,6 +39,8 @@ public class FoodController {
       * description, ignoring case and Vietnamese accents ("pho" finds "Phở"); results are then ranked by
       * relevance unless {@code sort} says otherwise.
       *
+      * {@code liked=true} / {@code saved=true} list what the caller liked or saved (needs a login).
+      *
       * @param sort newest, oldest, popular, calories_asc, calories_desc, name or relevance
       */
      @GetMapping
@@ -48,16 +51,19 @@ public class FoodController {
                @RequestParam(required = false) Integer minCalo,
                @RequestParam(required = false) Integer maxCalo,
                @RequestParam(required = false) String author,
+               @RequestParam(defaultValue = "false") boolean liked,
+               @RequestParam(defaultValue = "false") boolean saved,
                @RequestParam(required = false) String sort,
                @RequestParam(defaultValue = "0") int page,
-               @RequestParam(defaultValue = PageParams.DEFAULT_SIZE) int size) {
-          return foodService.find(new FoodFilter(q, type, country, minCalo, maxCalo, author), sort,
-                    PageParams.of(page, size));
+               @RequestParam(defaultValue = PageParams.DEFAULT_SIZE) int size,
+               @AuthenticationPrincipal Jwt jwt) {
+          return foodService.find(new FoodFilter(q, type, country, minCalo, maxCalo, author, liked, saved), sort,
+                    PageParams.of(page, size), CurrentUser.idOrNull(jwt));
      }
 
      @GetMapping("/{id}")
-     public FoodResponse findById(@PathVariable String id) {
-          return foodService.findById(id);
+     public FoodResponse findById(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.findById(id, CurrentUser.idOrNull(jwt));
      }
 
      @PostMapping
@@ -78,14 +84,24 @@ public class FoodController {
           foodService.delete(id, CurrentUser.from(jwt));
      }
 
-     /** Idempotent: liking twice keeps one like. */
+     /** Like / unlike / save / unsave: idempotent, answers the new counts and the caller's state. */
      @PutMapping("/{id}/like")
-     public LikeResponse like(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
-          return foodService.setLiked(id, CurrentUser.from(jwt).id(), true);
+     public ReactionResponse like(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.react(id, Reaction.LIKE, CurrentUser.from(jwt).id(), true);
      }
 
      @DeleteMapping("/{id}/like")
-     public LikeResponse unlike(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
-          return foodService.setLiked(id, CurrentUser.from(jwt).id(), false);
+     public ReactionResponse unlike(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.react(id, Reaction.LIKE, CurrentUser.from(jwt).id(), false);
+     }
+
+     @PutMapping("/{id}/save")
+     public ReactionResponse save(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.react(id, Reaction.SAVE, CurrentUser.from(jwt).id(), true);
+     }
+
+     @DeleteMapping("/{id}/save")
+     public ReactionResponse unsave(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return foodService.react(id, Reaction.SAVE, CurrentUser.from(jwt).id(), false);
      }
 }

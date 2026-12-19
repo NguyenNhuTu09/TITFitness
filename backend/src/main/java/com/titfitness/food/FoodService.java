@@ -6,14 +6,15 @@ import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 
 import com.titfitness.common.exception.ResourceNotFoundException;
+import com.titfitness.common.reaction.Reaction;
+import com.titfitness.common.reaction.ReactionResponse;
+import com.titfitness.common.reaction.ReactionService;
 import com.titfitness.common.web.CatalogFilters;
 import com.titfitness.common.web.CatalogSearch;
 import com.titfitness.common.web.CatalogSort;
@@ -22,7 +23,6 @@ import com.titfitness.food.dto.FoodFilter;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.food.dto.FoodRequest;
 import com.titfitness.food.dto.FoodResponse;
-import com.titfitness.food.dto.LikeResponse;
 import com.titfitness.user.UserService;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -34,11 +34,27 @@ public class FoodService {
 
      private final FoodRepository foodRepository;
      private final MongoTemplate mongoTemplate;
+     private final ReactionService reactionService;
      private final UserService userService;
 
      /** One page of foods that match every given filter; {@code null} filters are ignored. */
-     public PageResponse<FoodResponse> find(FoodFilter filter, String sort, Pageable pageable) {
+     /**
+      * @param viewerId the caller, or {@code null} when anonymous; needed for the liked / saved filters and for
+      *                 likedByMe / savedByMe
+      */
+     public PageResponse<FoodResponse> find(FoodFilter filter, String sort, Pageable pageable, String viewerId) {
           List<Criteria> criteria = new ArrayList<>();
+          if (filter.liked() || filter.saved()) {
+               if (viewerId == null) {
+                    throw new AuthenticationCredentialsNotFoundException("Log in to see what you liked or saved");
+               }
+               if (filter.liked()) {
+                    criteria.add(ReactionService.by(Reaction.LIKE, viewerId));
+               }
+               if (filter.saved()) {
+                    criteria.add(ReactionService.by(Reaction.SAVE, viewerId));
+               }
+          }
           if (filter.type() != null) {
                criteria.add(Criteria.where("typeFood").is(filter.type()));
           }
@@ -52,25 +68,30 @@ public class FoodService {
           boolean hasText = filter.q() != null;
           Page<Food> page = CatalogSearch.find(mongoTemplate, Food.class, criteria, filter.q(),
                     CatalogSort.parse(sort, hasText), "nameFood", pageable);
-          return PageResponse.from(page, this::toResponses);
+          return PageResponse.from(page, items -> toResponses(items, viewerId));
      }
 
-     public FoodResponse findById(String id) {
-          return toResponse(getFood(id));
+     public FoodResponse findById(String id, String viewerId) {
+          return toResponse(getFood(id), viewerId);
      }
 
      public FoodResponse create(FoodRequest request, CurrentUser currentUser) {
           Food food = new Food();
           food.setUserId(currentUser.id());
           apply(request, food);
-          return toResponse(foodRepository.save(food));
+          return toResponse(foodRepository.save(food), currentUser.id());
      }
 
      public FoodResponse update(String id, FoodRequest request, CurrentUser currentUser) {
           Food food = getFood(id);
           currentUser.requireOwnerOrAdmin(food.getUserId());
           apply(request, food);
-          return toResponse(foodRepository.save(food));
+          return toResponse(foodRepository.save(food), currentUser.id());
+     }
+
+     /** Like / unlike or save / unsave; idempotent. */
+     public ReactionResponse react(String id, Reaction reaction, String userId, boolean on) {
+          return reactionService.set(Food.class, id, reaction, userId, on);
      }
 
      public void delete(String id, CurrentUser currentUser) {
@@ -79,38 +100,20 @@ public class FoodService {
           foodRepository.delete(food);
      }
 
-     /**
-      * Like / unlike in a single atomic update ($addToSet / $pull). The old version loaded the
-      * document, changed the list in Java and saved it back, so two users liking at the same time
-      * could overwrite each other's like.
-      */
-     public LikeResponse setLiked(String foodId, String userId, boolean liked) {
-          Update update = liked ? new Update().addToSet("likes", userId) : new Update().pull("likes", userId);
-          Food food = mongoTemplate.findAndModify(
-                    Query.query(Criteria.where("_id").is(foodId)),
-                    update,
-                    FindAndModifyOptions.options().returnNew(true),
-                    Food.class);
-          if (food == null) {
-               throw new ResourceNotFoundException("Food " + foodId + " not found");
-          }
-          return new LikeResponse(food.likeCount(), liked);
-     }
-
      private Food getFood(String id) {
           return foodRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Food " + id + " not found"));
      }
 
-     private FoodResponse toResponse(Food food) {
-          return toResponses(List.of(food)).getFirst();
+     private FoodResponse toResponse(Food food, String viewerId) {
+          return toResponses(List.of(food), viewerId).getFirst();
      }
 
-     private List<FoodResponse> toResponses(List<Food> foods) {
+     private List<FoodResponse> toResponses(List<Food> foods, String viewerId) {
           Map<String, PublicUserResponse> authors = userService.publicProfiles(
                     foods.stream().map(Food::getUserId).toList());
           return foods.stream()
-                    .map(food -> FoodResponse.from(food, authors.get(food.getUserId())))
+                    .map(food -> FoodResponse.from(food, authors.get(food.getUserId()), viewerId))
                     .toList();
      }
 

@@ -14,6 +14,8 @@ import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
+import com.titfitness.common.reaction.Reactable;
+
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,7 +25,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Food {
+public class Food implements Reactable {
 
      @Id
      private String id;
@@ -66,13 +68,5 @@ public class Food {
      private Instant updatedAt;
 
      public record PreparationMethod(String imageCook, String descCook) {
-     }
-
-     public int likeCount() {
-          return likes == null ? 0 : likes.size();
-     }
-
-     public int saveCount() {
-          return saves == null ? 0 : saves.size();
      }
 }

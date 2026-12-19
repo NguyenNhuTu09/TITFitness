@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.titfitness.common.reaction.Reaction;
+import com.titfitness.common.reaction.ReactionResponse;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.common.web.PageParams;
 import com.titfitness.common.web.PageResponse;
@@ -36,6 +38,8 @@ public class ExerciseController {
       * Exercises, newest first by default. {@code q} searches whole words in the name and description,
       * ignoring case and Vietnamese accents; results are then ranked by relevance unless {@code sort} says otherwise.
       *
+      * {@code liked=true} / {@code saved=true} list what the caller liked or saved (needs a login).
+      *
       * @param sort newest, oldest, popular, calories_asc, calories_desc, name or relevance
       */
      @GetMapping
@@ -47,16 +51,20 @@ public class ExerciseController {
                @RequestParam(required = false) Integer maxCalo,
                @RequestParam(required = false) Integer maxTime,
                @RequestParam(required = false) String author,
+               @RequestParam(defaultValue = "false") boolean liked,
+               @RequestParam(defaultValue = "false") boolean saved,
                @RequestParam(required = false) String sort,
                @RequestParam(defaultValue = "0") int page,
-               @RequestParam(defaultValue = PageParams.DEFAULT_SIZE) int size) {
-          return exerciseService.find(new ExerciseFilter(q, type, difficulty, minCalo, maxCalo, maxTime, author), sort,
-                    PageParams.of(page, size));
+               @RequestParam(defaultValue = PageParams.DEFAULT_SIZE) int size,
+               @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.find(
+                    new ExerciseFilter(q, type, difficulty, minCalo, maxCalo, maxTime, author, liked, saved), sort,
+                    PageParams.of(page, size), CurrentUser.idOrNull(jwt));
      }
 
      @GetMapping("/{id}")
-     public ExerciseResponse findById(@PathVariable String id) {
-          return exerciseService.findById(id);
+     public ExerciseResponse findById(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.findById(id, CurrentUser.idOrNull(jwt));
      }
 
      @PostMapping
@@ -75,5 +83,26 @@ public class ExerciseController {
      @ResponseStatus(HttpStatus.NO_CONTENT)
      public void delete(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
           exerciseService.delete(id, CurrentUser.from(jwt));
+     }
+
+     /** Like / unlike / save / unsave: idempotent, answers the new counts and the caller's state. */
+     @PutMapping("/{id}/like")
+     public ReactionResponse like(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.react(id, Reaction.LIKE, CurrentUser.from(jwt).id(), true);
+     }
+
+     @DeleteMapping("/{id}/like")
+     public ReactionResponse unlike(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.react(id, Reaction.LIKE, CurrentUser.from(jwt).id(), false);
+     }
+
+     @PutMapping("/{id}/save")
+     public ReactionResponse save(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.react(id, Reaction.SAVE, CurrentUser.from(jwt).id(), true);
+     }
+
+     @DeleteMapping("/{id}/save")
+     public ReactionResponse unsave(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+          return exerciseService.react(id, Reaction.SAVE, CurrentUser.from(jwt).id(), false);
      }
 }

@@ -14,21 +14,30 @@ const DetailFood = () => {
   const { id } = useParams()
   const { user } = useAuth()
   const { data: food, loading, error, setData: setFood } = useFetch(() => foodApi.findById(id), [id])
-  // The API returns only the like count, so "liked" is known after the first click in this visit.
-  const [liked, setLiked] = useState(false)
   const [showSteps, setShowSteps] = useState(false)
   const [actionError, setActionError] = useState(null)
 
-  const handleLike = async () => {
+  const liked = Boolean(food?.likedByMe)
+  const saved = Boolean(food?.savedByMe)
+
+  // The API answers with the new counts and the caller's own state, so the icons always match the server.
+  const react = async (action) => {
     setActionError(null)
     try {
-      const result = liked ? await foodApi.unlike(id) : await foodApi.like(id)
-      setLiked(result.liked)
-      setFood((prev) => ({ ...prev, likeCount: result.likeCount }))
+      const result = await action(id)
+      setFood((prev) => ({
+        ...prev,
+        likeCount: result.likeCount,
+        saveCount: result.saveCount,
+        likedByMe: result.liked,
+        savedByMe: result.saved,
+      }))
     } catch (err) {
       setActionError(errorMessage(err))
     }
   }
+  const handleLike = () => react(liked ? foodApi.unlike : foodApi.like)
+  const handleSave = () => react(saved ? foodApi.unsave : foodApi.save)
 
   const handleDelete = async () => {
     if (!window.confirm('Xóa món ăn này?')) return
@@ -66,7 +75,10 @@ const DetailFood = () => {
                       {food.likeCount}
                     </p>
                     <p className='save d-flex flex-rows align-items-center'>
-                      <span className='material-symbols-outlined'>bookmark</span>{food.saveCount}
+                      <span className='material-symbols-outlined' role='button' onClick={handleSave}
+                        style={{ color: saved ? '#4682A9' : undefined, fontVariationSettings: saved ? "'FILL' 1" : undefined }}
+                        title={saved ? 'Bỏ lưu' : 'Lưu'}>bookmark</span>
+                      {food.saveCount}
                     </p>
                   </div>
                 </div>
