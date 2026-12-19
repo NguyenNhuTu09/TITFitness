@@ -25,3 +25,6 @@ dist-ssr
 
 # Sass is compiled by Vite; never commit compiled CSS or source maps
 *.css.map
+playwright-report/
+test-results/
+e2e/.auth/
