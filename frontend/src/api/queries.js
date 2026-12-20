@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { exerciseApi, foodApi, planApi, statsApi, userApi } from './endpoints'
+import { exerciseApi, foodApi, planApi, socialApi, statsApi, userApi } from './endpoints'
 
 /**
  * Query keys in one place, so a mutation can invalidate exactly what it changed:
@@ -38,6 +38,13 @@ export const keys = {
   },
   users: {
     detail: (id) => ['users', 'detail', id],
+  },
+  social: {
+    all: ['social'],
+    profile: (id) => ['social', 'profile', id],
+    /** `list` is 'followers' or 'following'. */
+    list: (id, list, q) => ['social', list, id, q ?? ''],
+    privacy: () => ['social', 'privacy'],
   },
 }
 
@@ -413,3 +420,100 @@ export const useUpdateBody = () => {
 }
 
 export const useEnergy = () => useQuery({ queryKey: keys.me.energy(), queryFn: userApi.energy })
+
+// ---------- Social: follow, profiles, privacy (docs/api/social-v1.yaml) ----------
+
+export const useProfile = (id) =>
+  useQuery({ queryKey: keys.social.profile(id), queryFn: () => socialApi.profile(id), enabled: Boolean(id) })
+
+/** Followers or following of a user (`list`: 'followers' | 'following'), loaded a page at a time; `q` filters by name. */
+export const useFollowList = (id, list, q, { enabled = true } = {}) =>
+  useInfiniteQuery({
+    queryKey: keys.social.list(id, list, q),
+    queryFn: ({ pageParam }) => socialApi[list](id, { cursor: pageParam ?? undefined, size: 20, q: q || undefined }),
+    initialPageParam: null,
+    getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
+    enabled: Boolean(id) && enabled,
+    placeholderData: keepPreviousData,
+  })
+
+/** Sets followState of `userId` in every cached profile and follow list, and returns how to undo it. */
+const patchFollowState = (queryClient, userId, followState, followerCount) => {
+  const snapshots = queryClient.getQueriesData({ queryKey: keys.social.all })
+  queryClient.setQueriesData({ queryKey: keys.social.all }, (data) => {
+    if (!data) return data
+    if (data.pages) {
+      return {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          items: page.items?.map((card) => (card.id === userId
+            ? { ...card, followState, followerCount: followerCount ?? card.followerCount }
+            : card)),
+        })),
+      }
+    }
+    if (data.relationship && data.id === userId) {
+      return {
+        ...data,
+        relationship: { ...data.relationship, followState },
+        counts: { ...data.counts, followers: followerCount ?? data.counts.followers },
+      }
+    }
+    return data
+  })
+  return () => snapshots.forEach(([key, value]) => queryClient.setQueryData(key, value))
+}
+
+/** Plus or minus one follower, as the optimistic count while the request runs. */
+const guessFollowers = (queryClient, userId, from, to) => {
+  const current = queryClient.getQueryData(keys.social.profile(userId))?.counts.followers
+  if (current == null) return undefined
+  return current + (to === 'FOLLOWING' ? 1 : 0) - (from === 'FOLLOWING' ? 1 : 0)
+}
+
+/**
+ * Follows or unfollows at once on screen: mutate({ userId, follow: true | false, privateAccount, from }).
+ * Following a private account shows "Đã gửi yêu cầu" (PENDING). Rolled back if the server refuses.
+ */
+export const useFollow = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, follow }) => (follow ? socialApi.follow(userId) : socialApi.unfollow(userId)),
+    onMutate: async ({ userId, follow, privateAccount, from = 'NONE' }) => {
+      await queryClient.cancelQueries({ queryKey: keys.social.all })
+      const next = follow ? (privateAccount ? 'PENDING' : 'FOLLOWING') : 'NONE'
+      return { undo: patchFollowState(queryClient, userId, next, guessFollowers(queryClient, userId, from, next)) }
+    },
+    onError: (_error, _vars, context) => context?.undo(),
+    onSuccess: (result, { userId }) => {
+      patchFollowState(queryClient, userId, result.followState, result.followerCount)
+    },
+    onSettled: () => {
+      // My own "following" count and lists changed; the other profile already has the server's numbers.
+      queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+    },
+  })
+}
+
+/** Removes someone from my followers. */
+export const useRemoveFollower = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId) => socialApi.removeFollower(userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.social.all }),
+  })
+}
+
+export const usePrivacy = () => useQuery({ queryKey: keys.social.privacy(), queryFn: socialApi.privacy })
+
+export const useUpdatePrivacy = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: socialApi.updatePrivacy,
+    onSuccess: (settings) => {
+      queryClient.setQueryData(keys.social.privacy(), settings)
+      queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+    },
+  })
+}

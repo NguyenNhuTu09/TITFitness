@@ -26,6 +26,7 @@ const PlansPage = lazy(() => import('./features/plans/PlansPage'))
 const PlanBoardPage = lazy(() => import('./features/plans/PlanBoardPage'))
 const LibraryPage = lazy(() => import('./features/library/LibraryPage'))
 const EditorPage = lazy(() => import('./features/editor/EditorPage'))
+const PrivacyPage = lazy(() => import('./features/settings/PrivacyPage'))
 
 const App = () => (
   <BrowserRouter>
@@ -55,6 +56,7 @@ const App = () => (
             <Route path='user/plan' element={<Navigate to='/app/plans' replace />} />
             <Route path='user/plan/create/:id' element={<PlanLink />} />
             <Route path='users/:id' element={<ProfilePage />} />
+            <Route path='settings/privacy' element={<PrivacyPage />} />
           </Route>
         </Route>
 

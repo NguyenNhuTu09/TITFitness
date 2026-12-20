@@ -10,7 +10,7 @@ import { PLAN_STATUS_LABEL, formatDate } from '../Utils/format'
 const sum = (days, field) => days.reduce((total, day) => total + (day[field] ?? 0), 0)
 const iconStyle = { fontSize: 40, color: '#4682A9' }
 
-/** "Theo dõi": progress of the user's plans, day by day. */
+/** "Tiến độ": progress of the user's plans, day by day. */
 const Discover = () => {
   const { data: plans, loading, error } = useFetch(() => planApi.findMine(), [], [])
   const [planId, setPlanId] = useState(null)

@@ -9,6 +9,6 @@ export const navigation = (user) => [
   { to: '/app/plans', label: 'Kế hoạch', icon: CalendarDays, mobile: true },
   { to: '/app/menu', label: 'Món ăn', icon: UtensilsCrossed, mobile: true },
   { to: '/app/exercises', label: 'Bài tập', icon: Dumbbell, mobile: true },
-  { to: '/app/discover', label: 'Theo dõi', icon: ChartLine, mobile: false },
+  { to: '/app/discover', label: 'Tiến độ', icon: ChartLine, mobile: false },
   { to: `/app/user/${user.id}`, label: 'Hồ sơ', icon: UserRound, mobile: true },
 ]

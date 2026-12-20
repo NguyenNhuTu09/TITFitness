@@ -1,13 +1,16 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../../api/client'
 import { userApi } from '../../api/endpoints'
+import { keys } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
-import { Button, Field, Input, Modal, PasswordInput, Select, useToast } from '../../ui'
+import { Button, Field, Input, Modal, PasswordInput, Select, Textarea, useToast } from '../../ui'
 import { GENDERS } from '../onboarding/bodyOptions'
 
 const ProfileForm = ({ user, onClose }) => {
   const { reloadUser } = useAuth()
   const toast = useToast()
+  const queryClient = useQueryClient()
   const [form, setForm] = useState({
     lastFirstName: user.lastFirstName ?? '',
     userName: user.userName ?? '',
@@ -15,6 +18,7 @@ const ProfileForm = ({ user, onClose }) => {
     gender: user.gender ?? '',
     phone: user.phone ?? '',
     address: user.address ?? '',
+    bio: user.bio ?? '',
   })
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -26,8 +30,9 @@ const ProfileForm = ({ user, onClose }) => {
     setError(null)
     try {
       // Empty strings clear phone, gender and address; birth date can only be changed, not cleared.
-      await userApi.updateMe({ ...form, birthDate: form.birthDate || undefined })
+      await userApi.updateMe({ ...form, birthDate: form.birthDate || undefined, bio: form.bio.trim() || null })
       await reloadUser()
+      queryClient.invalidateQueries({ queryKey: keys.social.all })
       toast('Đã lưu hồ sơ')
       onClose()
     } catch (err) {
@@ -61,6 +66,9 @@ const ProfileForm = ({ user, onClose }) => {
         </Field>
         <Field label='Địa chỉ'>
           {(props) => <Input {...props} maxLength={255} value={form.address} onChange={set('address')} />}
+        </Field>
+        <Field label='Tiểu sử' hint={`${form.bio.length}/160 · hiện trên trang cá nhân`} className='sm:col-span-2'>
+          {(props) => <Textarea {...props} rows={2} maxLength={160} value={form.bio} onChange={set('bio')} placeholder='Vài dòng về bạn và mục tiêu tập luyện' />}
         </Field>
       </div>
       {error && <p role='alert' className='text-sm whitespace-pre-line text-danger'>{error}</p>}

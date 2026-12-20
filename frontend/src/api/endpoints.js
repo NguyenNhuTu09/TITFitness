@@ -110,3 +110,19 @@ export const mediaApi = {
     return stored.url
   },
 }
+
+/** Follow, profiles and privacy (docs/api/social-v1.yaml, phase 1). Lists are cursor pages: { items, nextCursor, hasNext }. */
+export const socialApi = {
+  /** ProfileResponse: counts, relationship to me and what I may open (canView). */
+  profile: (id) => data(api.get(`/users/${id}/profile`)),
+  /** Follows, or asks to for a private account. Returns { followState, followerCount }. */
+  follow: (id) => data(api.put(`/users/${id}/follow`)),
+  /** Unfollows or cancels a pending request. Returns { followState, followerCount }. */
+  unfollow: (id) => data(api.delete(`/users/${id}/follow`)),
+  removeFollower: (id) => api.delete(`/users/me/followers/${id}`),
+  /** Params: cursor, size, q. */
+  followers: (id, params) => data(api.get(`/users/${id}/followers`, { params })),
+  following: (id, params) => data(api.get(`/users/${id}/following`, { params })),
+  privacy: () => data(api.get('/users/me/privacy')),
+  updatePrivacy: (settings) => data(api.put('/users/me/privacy', settings)),
+}

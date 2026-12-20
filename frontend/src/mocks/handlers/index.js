@@ -1,0 +1,15 @@
+import { followHandlers } from './follow'
+import { privacyHandlers } from './privacy'
+import { profileHandlers } from './profile'
+
+/** Mock handlers per contract phase (x-phase in docs/api/social-v1.yaml). */
+export const handlersByPhase = {
+  1: [...privacyHandlers, ...followHandlers, ...profileHandlers],
+  2: [],
+  3: [],
+  4: [],
+}
+
+export const handlersFor = (phases) => phases.flatMap((phase) => handlersByPhase[phase] ?? [])
+
+export const allHandlers = handlersFor([1, 2, 3, 4])

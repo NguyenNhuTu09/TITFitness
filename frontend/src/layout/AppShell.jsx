@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarPlus, ChevronsUpDown, Dumbbell, LogOut, Monitor, Moon, Plus, Sun, UserRound, UtensilsCrossed } from 'lucide-react'
+import { CalendarPlus, ChevronsUpDown, Dumbbell, Lock, LogOut, Monitor, Moon, Plus, Sun, UserRound, UtensilsCrossed } from 'lucide-react'
 
 import { useAuth } from '../Context/useAuth'
 import { useTheme } from '../theme/useTheme'
@@ -63,6 +63,7 @@ const AppShell = () => {
   const nextTheme = THEMES[(THEMES.findIndex((t) => t.value === theme) + 1) % THEMES.length]
   const accountItems = [
     { as: Link, to: `/app/user/${user.id}`, label: 'Hồ sơ của tôi', icon: UserRound },
+    { as: Link, to: '/app/settings/privacy', label: 'Quyền riêng tư', icon: Lock },
     ...items.filter((item) => !item.mobile).map(({ to, label, icon }) => ({ as: Link, to, label, icon })),
     { label: `Giao diện: ${nextTheme.label}`, icon: nextTheme.icon, onSelect: () => setTheme(nextTheme.value) },
     { label: 'Đăng xuất', icon: LogOut, onSelect: handleLogout, danger: true },

@@ -1,16 +1,40 @@
 import { useRef, useState } from 'react'
-import { Camera, KeyRound, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Camera, Heart, KeyRound, Lock, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
 import { errorMessage } from '../../api/client'
 import { mediaApi, userApi } from '../../api/endpoints'
 import { useAuth } from '../../Context/useAuth'
 import { formatDate } from '../../Components/Utils/format'
+import { formatNumber } from '../../lib/format'
 import { Avatar, Button, Card, Menu, StatusBadge, useToast } from '../../ui'
+import { FollowButton } from '../social/FollowButton'
 import { EditProfileModal, PasswordModal } from './AccountModals'
+
+/** "12 người theo dõi": opens the list, or shows a lock when the person hides it. */
+const CountButton = ({ value, label, locked, onClick }) => {
+  const content = (
+    <>
+      <span className='font-semibold text-ink tabular-nums'>{value == null ? '–' : formatNumber(value)}</span>
+      <span className='text-muted'>{label}</span>
+      {locked && <Lock className='size-3.5 text-muted' aria-label='đang ẩn' />}
+    </>
+  )
+  if (locked || !onClick) return <span className='inline-flex items-center gap-1 text-sm'>{content}</span>
+  return (
+    <button type='button' onClick={onClick}
+      className='inline-flex items-center gap-1 rounded-lg text-sm hover:underline focus-visible:outline-2'>
+      {content}
+    </button>
+  )
+}
 
 const MAX_BYTES = 5 * 1024 * 1024
 
-/** Photo, name and, on your own profile, the buttons to change them. */
-export const ProfileHeader = ({ profile, own }) => {
+/**
+ * Photo, name, bio and follow counts. On your own profile: buttons to change them; on someone else's: follow.
+ * `social` is the ProfileResponse (counts, relationship, canView); `onOpenList('followers' | 'following')`.
+ */
+export const ProfileHeader = ({ profile, social, own, onOpenList }) => {
   const { reloadUser } = useAuth()
   const toast = useToast()
   const fileRef = useRef(null)
@@ -43,7 +67,7 @@ export const ProfileHeader = ({ profile, own }) => {
 
   const name = profile.lastFirstName ?? profile.userName
   return (
-    <Card className='flex flex-col gap-5 p-5 sm:flex-row sm:items-center'>
+    <Card className='flex flex-col gap-5 p-5 sm:flex-row sm:items-start'>
       <div className='relative self-start'>
         <Avatar src={profile.avatar} name={name} size='xl' />
         {own && (
@@ -71,18 +95,39 @@ export const ProfileHeader = ({ profile, own }) => {
           <h1 className='truncate text-2xl font-semibold tracking-tight text-ink'>{name}</h1>
           {profile.role === 'Admin' && <StatusBadge tone='accent' icon={ShieldCheck}>Quản trị viên</StatusBadge>}
         </div>
-        <p className='text-sm text-muted'>@{profile.userName}</p>
+        <p className='flex flex-wrap items-center gap-x-2 text-sm text-muted'>
+          <span>@{profile.userName}</span>
+          {social?.privateAccount && <span className='inline-flex items-center gap-1'><Lock className='size-3.5' aria-hidden />Tài khoản riêng tư</span>}
+          {!own && social?.relationship.followsYou && <StatusBadge>Theo dõi bạn</StatusBadge>}
+        </p>
+        {(social?.bio ?? profile.bio) && <p className='mt-2 max-w-prose text-sm whitespace-pre-line text-ink'>{social?.bio ?? profile.bio}</p>}
+        <div className='mt-3 flex flex-wrap items-center gap-x-4 gap-y-1'>
+          <CountButton value={social?.counts.followers} label='người theo dõi' locked={social && !social.canView.followLists}
+            onClick={social && (() => onOpenList('followers'))} />
+          <CountButton value={social?.counts.following} label='đang theo dõi' locked={social && !social.canView.followLists}
+            onClick={social && (() => onOpenList('following'))} />
+          <span className='inline-flex items-center gap-1 text-sm'>
+            <Heart className='size-3.5 text-muted' aria-hidden />
+            <span className='font-semibold text-ink tabular-nums'>{social ? formatNumber(social.counts.likesReceived) : '–'}</span>
+            <span className='text-muted'>lượt thích</span>
+          </span>
+        </div>
         {own && (
-          <p className='mt-1 text-sm text-muted'>
+          <p className='mt-2 text-xs text-muted'>
             {profile.email}{profile.createdAt && ` · Tham gia ${formatDate(profile.createdAt)}`}
           </p>
         )}
       </div>
       {own && (
-        <div className='flex flex-wrap gap-2'>
+        <div className='flex flex-wrap gap-2 sm:flex-col sm:items-stretch'>
           <Button variant='secondary' onClick={() => setDialog('profile')}><Pencil className='size-4' aria-hidden />Sửa hồ sơ</Button>
+          <Button as={Link} to='/app/settings/privacy' variant='ghost'><Lock className='size-4' aria-hidden />Quyền riêng tư</Button>
           <Button variant='ghost' onClick={() => setDialog('password')}><KeyRound className='size-4' aria-hidden />Đổi mật khẩu</Button>
         </div>
+      )}
+      {!own && social && !social.relationship.self && (
+        <FollowButton userId={social.id} name={name} followState={social.relationship.followState}
+          followsYou={social.relationship.followsYou} privateAccount={social.privateAccount} className='self-start sm:self-center' />
       )}
       {own && <EditProfileModal open={dialog === 'profile'} onClose={() => setDialog(null)} user={profile} />}
       {own && <PasswordModal open={dialog === 'password'} onClose={() => setDialog(null)} />}
