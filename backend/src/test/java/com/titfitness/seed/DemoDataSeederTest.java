@@ -19,6 +19,7 @@ import com.titfitness.auth.RefreshToken;
 import com.titfitness.common.config.TestMappingContexts;
 import com.titfitness.exercise.Exercise;
 import com.titfitness.food.Food;
+import com.titfitness.social.follow.Follow;
 import com.titfitness.plan.DayPlan;
 import com.titfitness.plan.Plan;
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ class DemoDataSeederTest {
 
      private static final Map<Class<?>, String> COLLECTIONS = Map.of(RefreshToken.class, "refresh_tokens",
                DayPlan.class, "dayplans", Plan.class, "plans", Food.class, "foods", Exercise.class, "exercises",
-               User.class, "users", BodyLog.class, "body_logs");
+               User.class, "users", BodyLog.class, "body_logs", Follow.class, "follows");
 
      @Test
      void wipesEveryAppCollectionThenInsertsDemoDataWithBcryptPasswords() {

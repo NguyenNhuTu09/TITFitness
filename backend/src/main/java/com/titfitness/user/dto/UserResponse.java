@@ -20,6 +20,7 @@ public record UserResponse(
           String avatar,
           Role role,
           BodyProfileResponse body,
+          String bio,
           Instant createdAt) {
 
      public static UserResponse from(User user) {
@@ -35,6 +36,7 @@ public record UserResponse(
                     user.getAvatar(),
                     user.getRole(),
                     BodyProfileResponse.from(user.getBody()),
+                    user.getBio(),
                     user.getCreatedAt());
      }
 }

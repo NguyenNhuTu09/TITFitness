@@ -80,6 +80,9 @@ public class UserService {
           if (request.avatar() != null) {
                user.setAvatar(blankToNull(request.avatar()));
           }
+          if (request.bio() != null) {
+               user.setBio(blankToNull(request.bio()));
+          }
           return userRepository.save(user);
      }
 

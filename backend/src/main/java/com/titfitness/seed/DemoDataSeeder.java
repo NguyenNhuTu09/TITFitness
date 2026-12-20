@@ -5,6 +5,7 @@ import com.titfitness.auth.RefreshToken;
 import com.titfitness.common.config.MongoIndexInitializer;
 import com.titfitness.exercise.Exercise;
 import com.titfitness.food.Food;
+import com.titfitness.social.follow.Follow;
 import com.titfitness.plan.DayPlan;
 import com.titfitness.user.body.BodyLog;
 import com.titfitness.plan.Plan;
@@ -36,7 +37,8 @@ class DemoDataSeeder {
 
      /** Order matters only for readability of the log; there are no foreign keys in MongoDB. */
      static final List<Class<?>> WIPED_TYPES = List.of(
-               RefreshToken.class, BodyLog.class, DayPlan.class, Plan.class, Food.class, Exercise.class, User.class);
+               RefreshToken.class, Follow.class, BodyLog.class, DayPlan.class, Plan.class, Food.class, Exercise.class,
+               User.class);
 
      private final MongoTemplate mongoTemplate;
      private final PasswordService passwordService;

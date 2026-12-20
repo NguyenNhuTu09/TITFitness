@@ -27,6 +27,7 @@ import com.titfitness.exercise.dto.ExerciseFilter;
 import com.titfitness.exercise.dto.ExerciseRequest;
 import com.titfitness.exercise.dto.ExerciseResponse;
 import com.titfitness.user.UserService;
+import com.titfitness.user.UserStatsUpdater;
 import com.titfitness.user.dto.PublicUserResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,7 @@ public class ExerciseService {
 
      private final ExerciseRepository exerciseRepository;
      private final UserService userService;
+     private final UserStatsUpdater userStats;
      private final MongoTemplate mongoTemplate;
      private final ReactionService reactionService;
 
@@ -128,6 +130,8 @@ public class ExerciseService {
           Exercise exercise = getExercise(id);
           currentUser.requireOwnerOrAdmin(exercise.getUserId());
           exerciseRepository.delete(exercise);
+          // Likes on a deleted item no longer count for its author.
+          userStats.add(exercise.getUserId(), UserStatsUpdater.LIKES_RECEIVED, -exercise.likeCount());
      }
 
      private Exercise getExercise(String id) {
