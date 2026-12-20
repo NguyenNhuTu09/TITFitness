@@ -1,5 +1,6 @@
 package com.titfitness.common.reaction;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -25,6 +26,7 @@ public class ReactionService {
 
      private final MongoTemplate mongoTemplate;
      private final UserStatsUpdater stats;
+     private final ApplicationEventPublisher events;
 
      public <T extends Reactable> ReactionResponse set(Class<T> type, String itemId, Reaction reaction, String userId,
                boolean on) {
@@ -37,8 +39,11 @@ public class ReactionService {
           if (item == null) {
                throw new ResourceNotFoundException(type.getSimpleName() + " " + itemId + " not found");
           }
-          if (changed != null && reaction == Reaction.LIKE) {
-               stats.add(item.getUserId(), UserStatsUpdater.LIKES_RECEIVED, on ? 1 : -1);
+          if (changed != null) {
+               if (reaction == Reaction.LIKE) {
+                    stats.add(item.getUserId(), UserStatsUpdater.LIKES_RECEIVED, on ? 1 : -1);
+               }
+               events.publishEvent(new ReactionChanged(type, itemId, item.getUserId(), userId, reaction, on));
           }
           return ReactionResponse.of(item, userId);
      }

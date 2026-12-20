@@ -42,9 +42,12 @@ class DemoDataSeederTest {
                TestMappingContexts.appEntities());
      private final IndexOperations planIndexes = mock(IndexOperations.class);
 
-     private static final Map<Class<?>, String> COLLECTIONS = Map.of(RefreshToken.class, "refresh_tokens",
-               DayPlan.class, "dayplans", Plan.class, "plans", Food.class, "foods", Exercise.class, "exercises",
-               User.class, "users", BodyLog.class, "body_logs", Follow.class, "follows", Activity.class, "activities");
+     private static final Map<Class<?>, String> COLLECTIONS = Map.ofEntries(Map.entry(RefreshToken.class, "refresh_tokens"),
+               Map.entry(DayPlan.class, "dayplans"), Map.entry(Plan.class, "plans"), Map.entry(Food.class, "foods"),
+               Map.entry(Exercise.class, "exercises"), Map.entry(User.class, "users"), Map.entry(BodyLog.class, "body_logs"),
+               Map.entry(Follow.class, "follows"), Map.entry(Activity.class, "activities"),
+               Map.entry(com.titfitness.notification.Notification.class, "notifications"),
+               Map.entry(com.titfitness.social.block.Block.class, "blocks"));
 
      @Test
      void wipesEveryAppCollectionThenInsertsDemoDataWithBcryptPasswords() {

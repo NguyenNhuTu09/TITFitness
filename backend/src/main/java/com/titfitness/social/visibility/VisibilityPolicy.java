@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
 
 import com.titfitness.common.visibility.Visibility;
+import com.titfitness.social.block.Blocks;
 import com.titfitness.social.follow.FollowService;
 import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.User;
@@ -27,6 +28,7 @@ import lombok.RequiredArgsConstructor;
  *   <li>Documents from before visibility existed have none: foods and exercises count as PUBLIC, plans as PRIVATE
  *       (what they were before), so no migration is needed.</li>
  *   <li>A private account lists nothing on its profile to non-followers.</li>
+ *   <li>Someone who blocked the viewer shows the viewer nothing.</li>
  * </ul>
  */
 @Component
@@ -37,6 +39,7 @@ public class VisibilityPolicy {
 
      private final FollowService followService;
      private final UserRepository userRepository;
+     private final Blocks blocks;
 
      /** Pure rule, for one item: author, follower or anyone else, against the item's visibility. */
      public static boolean allows(boolean author, boolean follower, Visibility visibility) {
@@ -54,14 +57,27 @@ public class VisibilityPolicy {
      public boolean canView(String viewerId, String ownerId, Visibility visibility, Visibility missingAs) {
           Visibility effective = visibility == null ? missingAs : visibility;
           boolean author = viewerId != null && viewerId.equals(ownerId);
+          if (!author && blocks.blocked(ownerId, viewerId)) {
+               return false;
+          }
           return allows(author, !author && effective == Visibility.FOLLOWERS && followService.isFollowing(viewerId, ownerId),
                     effective);
      }
 
-     /** Library lists (no author filter): PUBLIC items of everyone plus all of the viewer's own. */
-     public static Criteria library(String viewerId, String authorField, Visibility missingAs) {
+     /**
+      * Library lists (no author filter): PUBLIC items of everyone plus all of the viewer's own, minus the items of
+      * users who blocked the viewer.
+      */
+     public Criteria library(String viewerId, String authorField, Visibility missingAs) {
           Criteria open = in(EnumSet.of(Visibility.PUBLIC), missingAs);
-          return viewerId == null ? open : new Criteria().orOperator(open, Criteria.where(authorField).is(viewerId));
+          if (viewerId == null) {
+               return open;
+          }
+          List<String> blockers = blocks.blockersOf(viewerId);
+          if (!blockers.isEmpty()) {
+               open = new Criteria().andOperator(open, Criteria.where(authorField).nin(blockers));
+          }
+          return new Criteria().orOperator(open, Criteria.where(authorField).is(viewerId));
      }
 
      /** What the viewer may see of one author's items, e.g. on the author's profile. */
@@ -72,7 +88,8 @@ public class VisibilityPolicy {
           }
           boolean follower = followService.isFollowing(viewerId, authorId);
           User author = userRepository.findById(authorId).orElse(null);
-          if (author != null && PrivacySettings.of(author).isPrivate() && !follower) {
+          if (author != null && PrivacySettings.of(author).isPrivate() && !follower
+                    || blocks.blocked(authorId, viewerId)) {
                return Criteria.where("_id").exists(false); // matches nothing
           }
           Set<Visibility> allowed = follower ? EnumSet.of(Visibility.PUBLIC, Visibility.FOLLOWERS)
