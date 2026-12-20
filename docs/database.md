@@ -8,6 +8,8 @@ social features, `follows`.
 | Collection | Fields | Indexes |
 | --- | --- | --- |
 | `follows` | `followerId`, `followeeId`, `status` (`ACTIVE` / `PENDING`), `createdAt` | unique `{followerId, followeeId}`; `{followeeId, status, createdAt: -1, _id: -1}`; `{followerId, status, createdAt: -1, _id: -1}` |
+| `foods`, `exercises` (added) | `visibility` (`PUBLIC` / `FOLLOWERS` / `PRIVATE`; missing = `PUBLIC`) | `{userID, visibility, createdAt: -1}` |
+| `plans` (added) | `visibility` (missing = `PRIVATE`), `copyCount`, `copiedFrom` (`planId`, `ownerId`) | `{userId, visibility, createdAt: -1}`; `{visibility, copyCount: -1}` |
 | `users` (added fields) | `bio`, `privacy` (`privateAccount`, `defaultVisibility.{food,exercise,plan}`, `showFollowLists`, `showBody`), `stats` (`followers`, `following`, `likesReceived`) | unchanged |
 
 Follows are a collection of their own, not an array in the user document, because a user can have any number of
@@ -16,6 +18,11 @@ once; `stats` only move (atomic `$inc`) when an insert or delete really happened
 `likes` array really changed. A nightly job (`StatsReconciler`, 03:30 Vietnam time, also run after loading demo data)
 recomputes every counter from `follows` and the `likes` arrays, in case one ever drifts. It needs no transaction,
 so it works on a standalone MongoDB.
+
+Who may see an item is decided in one place, `VisibilityPolicy`: the author sees everything, `PUBLIC` is for
+everyone, `FOLLOWERS` for the author's followers (on the author's profile and in their feed, never in the library),
+`PRIVATE` for the author only; a private account shows nothing on its profile to non-followers. Items without a
+`visibility` keep their old behaviour (foods and exercises public, plans private), so no migration is needed.
 
 Users created before these fields existed have no `privacy` or `stats`: the backend reads them as the defaults
 (public account, foods and exercises `PUBLIC`, plans `PRIVATE`, follow lists shown, body hidden) and zero counters,

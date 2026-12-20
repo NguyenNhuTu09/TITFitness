@@ -28,11 +28,22 @@ import com.titfitness.plan.dto.PlanRequest;
 import com.titfitness.plan.dto.PlanResponse;
 import com.titfitness.plan.dto.PlanUpdateRequest;
 
+import com.titfitness.common.visibility.Visibility;
+import com.titfitness.common.web.PageResponse;
+import com.titfitness.social.visibility.VisibilityPolicy;
+import com.titfitness.user.PrivacySettings;
+import com.titfitness.user.UserService;
+import com.titfitness.user.dto.PublicUserResponse;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 import lombok.RequiredArgsConstructor;
 
 /**
- * Plans are private: only the owner (or an admin) can read or change them. Someone else's plan, day or item
- * answers 404, not 403, so the API does not reveal which ids exist.
+ * Only the owner (or an admin) can change a plan. Others may read it, and copy it, when its visibility allows
+ * ({@link VisibilityPolicy}); they never see its progress or day notes. A plan the caller may not see answers 404,
+ * not 403, so the API does not reveal which ids exist.
  *
  * <p>Items are changed with single atomic updates on the day document ($push, $pull, positional $set), so two
  * quick changes from the UI (e.g. ticking two meals) never overwrite each other.
@@ -49,18 +60,39 @@ public class PlanService {
      private final ExerciseRepository exerciseRepository;
      private final MongoTemplate mongoTemplate;
      private final Clock clock;
+     private final UserService userService;
+     private final VisibilityPolicy visibilityPolicy;
 
      public List<PlanResponse> findMine(CurrentUser currentUser) {
           List<Plan> plans = planRepository.findByUserIdOrderByDayStartDesc(currentUser.id());
           Map<String, List<DayPlan>> daysByPlan = dayPlanRepository
                     .findByPlanIdIn(plans.stream().map(Plan::getId).toList()).stream()
                     .collect(Collectors.groupingBy(DayPlan::getPlanId));
-          return plans.stream().map(plan -> toResponse(plan, daysByPlan.getOrDefault(plan.getId(), List.of()))).toList();
+          return toResponses(plans, daysByPlan, currentUser.id());
      }
 
+     /** Plans of a user that the viewer may see, newest first. */
+     public PageResponse<PlanResponse> findByUser(String viewerId, String userId, Pageable pageable) {
+          userService.getById(userId);
+          Query query = Query.query(visibilityPolicy.ofAuthor(viewerId, "userId", userId, Visibility.PRIVATE));
+          long total = mongoTemplate.count(query, Plan.class);
+          List<Plan> plans = mongoTemplate.find(Query.of(query)
+                    .with(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id"))).with(pageable), Plan.class);
+          return PageResponse.from(new PageImpl<>(plans, pageable, total), page -> toResponses(page, viewerId));
+     }
+
+     /** Plans in a list, with item counts and owners loaded in one query each. */
+     public List<PlanResponse> toResponses(List<Plan> plans, String viewerId) {
+          Map<String, List<DayPlan>> daysByPlan = dayPlanRepository
+                    .findByPlanIdIn(plans.stream().map(Plan::getId).toList()).stream()
+                    .collect(Collectors.groupingBy(DayPlan::getPlanId));
+          return toResponses(plans, daysByPlan, viewerId);
+     }
+
+     /** Readable by its owner, and by others when its visibility allows (read only). */
      public PlanResponse findById(String id, CurrentUser currentUser) {
-          Plan plan = getOwnedPlan(id, currentUser);
-          return toResponse(plan, dayPlanRepository.findByPlanIdOrderByDateAsc(plan.getId()));
+          Plan plan = getReadablePlan(id, currentUser);
+          return toResponse(plan, dayPlanRepository.findByPlanIdOrderByDateAsc(plan.getId()), currentUser.id());
      }
 
      /** Creates the plan and one empty day plan per calendar day, saved in a single batch insert. */
@@ -72,9 +104,11 @@ public class PlanService {
           plan.setDayEnd(request.dayEnd());
           plan.setDescPlan(request.descPlan());
           plan.setStatus(PlanStatus.IN_PROGRESS);
+          plan.setVisibility(request.visibility() != null ? request.visibility()
+                    : PrivacySettings.of(userService.getById(currentUser.id())).defaultVisibility().plan());
           Plan saved = planRepository.save(plan);
           dayPlanRepository.saveAll(emptyDays(saved));
-          return toResponse(saved, List.of());
+          return toResponse(saved, List.of(), currentUser.id());
      }
 
      public PlanResponse update(String id, PlanUpdateRequest request, CurrentUser currentUser) {
@@ -88,13 +122,21 @@ public class PlanService {
           if (request.status() != null) {
                plan.setStatus(request.status());
           }
+          if (request.visibility() != null) {
+               plan.setVisibility(request.visibility());
+          }
           Plan saved = planRepository.save(plan);
-          return toResponse(saved, dayPlanRepository.findByPlanIdOrderByDateAsc(saved.getId()));
+          return toResponse(saved, dayPlanRepository.findByPlanIdOrderByDateAsc(saved.getId()), currentUser.id());
      }
 
-     /** Copies the plan to new dates: same days and items (not done), no notes or extra calories. */
+     /**
+      * Copies the plan to new dates: same days and items (not done), no notes or extra calories. Works on someone
+      * else's plan the caller may see ("Dùng kế hoạch này"): the copy is the caller's, PRIVATE, remembers where it
+      * came from, and the source's copyCount goes up by one.
+      */
      public PlanResponse duplicate(String id, PlanDuplicateRequest request, CurrentUser currentUser) {
-          Plan source = getOwnedPlan(id, currentUser);
+          Plan source = getReadablePlan(id, currentUser);
+          boolean fromOther = !currentUser.id().equals(source.getUserId());
           long length = ChronoUnit.DAYS.between(source.getDayStart(), source.getDayEnd());
           Plan copy = new Plan();
           copy.setUserId(currentUser.id());
@@ -105,6 +147,10 @@ public class PlanService {
           copy.setDayStart(request.dayStart());
           copy.setDayEnd(request.dayStart().plusDays(length));
           copy.setStatus(PlanStatus.IN_PROGRESS);
+          copy.setVisibility(Visibility.PRIVATE);
+          if (fromOther) {
+               copy.setCopiedFrom(new Plan.CopiedFrom(source.getId(), source.getUserId()));
+          }
           Plan saved = planRepository.save(copy);
 
           List<DayPlan> sourceDays = dayPlanRepository.findByPlanIdOrderByDateAsc(source.getId());
@@ -117,7 +163,11 @@ public class PlanService {
                }
           }
           dayPlanRepository.saveAll(days);
-          return toResponse(saved, days);
+          if (fromOther) {
+               mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(source.getId())),
+                         new Update().inc("copyCount", 1), Plan.class);
+          }
+          return toResponse(saved, days, currentUser.id());
      }
 
      public void delete(String id, CurrentUser currentUser) {
@@ -126,11 +176,27 @@ public class PlanService {
           planRepository.delete(plan);
      }
 
+     /** Others see the days without progress: items not done or skipped, and no day notes. */
      public List<DayPlanResponse> findDays(String planId, CurrentUser currentUser) {
-          Plan plan = getOwnedPlan(planId, currentUser);
+          Plan plan = getReadablePlan(planId, currentUser);
+          boolean owner = isOwnerOrAdmin(plan, currentUser);
           return dayPlanRepository.findByPlanIdOrderByDateAsc(plan.getId()).stream()
+                    .map(day -> owner ? day : withoutProgress(day))
                     .map(DayPlanResponse::from)
                     .toList();
+     }
+
+     /** Clears the owner's progress on a loaded day (never saved). */
+     private static DayPlan withoutProgress(DayPlan day) {
+          day.setNote(null);
+          if (day.getItems() != null) {
+               day.getItems().forEach(item -> {
+                    item.setDone(false);
+                    item.setSkipped(false);
+                    item.setDoneAt(null);
+               });
+          }
+          return day;
      }
 
      public DayPlanResponse updateDay(String planId, String dayId, DayPlanUpdateRequest request,
@@ -153,9 +219,13 @@ public class PlanService {
           DayPlan day = getOwnedDay(planId, dayId, currentUser);
           PlanItem item = switch (request.kind()) {
                case MEAL -> PlanItemFactory.meal(foodRepository.findById(request.refId())
+                         .filter(food -> visibilityPolicy.canView(currentUser.id(), food.getUserId(),
+                                   food.getVisibility(), Visibility.PUBLIC))
                          .orElseThrow(() -> new ResourceNotFoundException("Food " + request.refId() + " not found")),
                          request);
                case WORKOUT -> PlanItemFactory.workout(exerciseRepository.findById(request.refId())
+                         .filter(exercise -> visibilityPolicy.canView(currentUser.id(), exercise.getUserId(),
+                                   exercise.getVisibility(), Visibility.PUBLIC))
                          .orElseThrow(() -> new ResourceNotFoundException("Exercise " + request.refId() + " not found")),
                          request);
           };
@@ -261,16 +331,32 @@ public class PlanService {
                     .orElseThrow(() -> new ResourceNotFoundException("Day " + dayId + " not found"));
      }
 
-     private PlanResponse toResponse(Plan plan, List<DayPlan> days) {
-          int items = 0;
-          int done = 0;
-          for (DayPlan day : days) {
-               if (day.getItems() != null) {
-                    items += (int) day.getItems().stream().filter(PlanItem::isPlanned).count();
-                    done += (int) day.getItems().stream().filter(PlanItem::isDone).count();
+     private PlanResponse toResponse(Plan plan, List<DayPlan> days, String viewerId) {
+          return toResponses(List.of(plan), Map.of(plan.getId(), days), viewerId).getFirst();
+     }
+
+     private List<PlanResponse> toResponses(List<Plan> plans, Map<String, List<DayPlan>> daysByPlan, String viewerId) {
+          List<String> userIds = new ArrayList<>();
+          plans.forEach(plan -> {
+               userIds.add(plan.getUserId());
+               if (plan.getCopiedFrom() != null) {
+                    userIds.add(plan.getCopiedFrom().ownerId());
                }
-          }
-          return PlanResponse.from(plan, items, done);
+          });
+          Map<String, PublicUserResponse> users = userService.publicProfiles(userIds);
+          return plans.stream().map(plan -> {
+               int items = 0;
+               int done = 0;
+               for (DayPlan day : daysByPlan.getOrDefault(plan.getId(), List.of())) {
+                    if (day.getItems() != null) {
+                         items += (int) day.getItems().stream().filter(PlanItem::isPlanned).count();
+                         done += (int) day.getItems().stream().filter(PlanItem::isDone).count();
+                    }
+               }
+               return PlanResponse.from(plan, items, done, users.get(plan.getUserId()),
+                         plan.getUserId().equals(viewerId),
+                         plan.getCopiedFrom() == null ? null : users.get(plan.getCopiedFrom().ownerId()));
+          }).toList();
      }
 
      private static List<DayPlan> emptyDays(Plan plan) {
@@ -291,6 +377,17 @@ public class PlanService {
           return dayPlanRepository.findById(dayId)
                     .filter(found -> plan.getId().equals(found.getPlanId()))
                     .orElseThrow(() -> new ResourceNotFoundException("Day " + dayId + " not found in plan " + planId));
+     }
+
+     private Plan getReadablePlan(String id, CurrentUser currentUser) {
+          return planRepository.findById(id)
+                    .filter(plan -> isOwnerOrAdmin(plan, currentUser) || visibilityPolicy.canView(currentUser.id(),
+                              plan.getUserId(), plan.getVisibility(), Visibility.PRIVATE))
+                    .orElseThrow(() -> new ResourceNotFoundException("Plan " + id + " not found"));
+     }
+
+     private static boolean isOwnerOrAdmin(Plan plan, CurrentUser currentUser) {
+          return currentUser.isAdmin() || currentUser.id().equals(plan.getUserId());
      }
 
      private Plan getOwnedPlan(String id, CurrentUser currentUser) {
