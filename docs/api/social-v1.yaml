@@ -1,0 +1,715 @@
+openapi: 3.1.0
+info:
+  title: TITFitness social API
+  version: 1.0.0
+  description: |
+    Contract for follow, profiles, content visibility, feed and notifications.
+    Both the backend and the frontend mocks (MSW) follow this file; see docs/api/README.md for how to change it.
+    Every operation carries `x-phase` (1-4): the delivery phase it belongs to.
+    Paths are relative to /api/v1. All operations need a bearer JWT. Errors are RFC 9457 ProblemDetail.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+
+tags:
+  - name: profile
+  - name: follow
+  - name: privacy
+  - name: plans
+  - name: feed
+  - name: notifications
+  - name: safety
+
+paths:
+  # ---------- Phase 1: follow and profile ----------
+  /users/{id}/profile:
+    get:
+      tags: [profile]
+      x-phase: 1
+      summary: Public profile with counts, relationship to the viewer and what the viewer may open
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ProfileResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{id}/follow:
+    put:
+      tags: [follow]
+      x-phase: 1
+      summary: Follow (idempotent). Answers PENDING when the account is private (phase 4).
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FollowResult' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [follow]
+      x-phase: 1
+      summary: Unfollow, or cancel a pending request (idempotent)
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FollowResult' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/me/followers/{id}:
+    delete:
+      tags: [follow]
+      x-phase: 1
+      summary: Remove someone from my followers
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Removed (or was not a follower) }
+
+  /users/{id}/followers:
+    get:
+      tags: [follow]
+      x-phase: 1
+      summary: Followers, newest first
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/CursorSize'
+        - $ref: '#/components/parameters/NameQuery'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UserCardPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{id}/following:
+    get:
+      tags: [follow]
+      x-phase: 1
+      summary: Accounts this user follows, newest first
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/CursorSize'
+        - $ref: '#/components/parameters/NameQuery'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UserCardPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/me/privacy:
+    get:
+      summary: My privacy settings
+      tags: [privacy]
+      x-phase: 1
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PrivacySettings' } } } }
+    put:
+      tags: [privacy]
+      x-phase: 1
+      summary: Replace privacy settings. defaultVisibility applies to content created afterwards.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrivacySettings' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PrivacySettings' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /users/me:
+    patch:
+      tags: [profile]
+      x-phase: 1
+      summary: Existing endpoint. Phase 1 adds the optional field `bio`; the response (UserResponse) gains `bio`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bio: { type: [string, 'null'], maxLength: 160 }
+      responses:
+        '200': { description: UserResponse with `bio` }
+
+  # ---------- Phase 2: visibility and plans of others ----------
+  /users/{id}/plans:
+    get:
+      tags: [plans]
+      x-phase: 2
+      summary: Plans of a user that the viewer may see, newest first
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlanPage' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plans/{id}:
+    get:
+      tags: [plans]
+      x-phase: 2
+      summary: Existing endpoint, now also readable by non-owners who may see the plan (read only)
+      parameters: [{ $ref: '#/components/parameters/PlanId' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlanResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [plans]
+      x-phase: 2
+      summary: Existing endpoint; accepts `visibility` too (owner only)
+      parameters: [{ $ref: '#/components/parameters/PlanId' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                visibility: { $ref: '#/components/schemas/Visibility' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlanResponse' } } } }
+
+  /plans/{id}/days:
+    get:
+      tags: [plans]
+      x-phase: 2
+      summary: |
+        Existing endpoint, now readable by non-owners who may see the plan.
+        For non-owners every item has done=false, skipped=false, doneAt=null, and the day note is null.
+      parameters: [{ $ref: '#/components/parameters/PlanId' }]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DayPlanResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plans/{id}/duplicate:
+    post:
+      tags: [plans]
+      x-phase: 2
+      summary: |
+        Existing endpoint, now also allowed on someone else's plan the caller may see ("Dùng kế hoạch này").
+        The copy belongs to the caller, is PRIVATE, has copiedFrom set, and the source's copyCount goes up by one.
+      parameters: [{ $ref: '#/components/parameters/PlanId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dayStart]
+              properties:
+                dayStart: { type: string, format: date }
+                planName: { type: [string, 'null'] }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PlanResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /foods:
+    get:
+      tags: [plans]
+      x-phase: 2
+      summary: |
+        Existing endpoint. Items gain `visibility`. Without `author`, lists PUBLIC items plus the caller's own.
+        With `author={id}`, FOLLOWERS items of that author are included when the caller follows them.
+        FOLLOWERS items never appear in the library without `author`.
+      responses:
+        '200': { description: PageResponse of FoodResponse }
+    post:
+      tags: [plans]
+      x-phase: 2
+      summary: Existing endpoint; body accepts optional `visibility` (missing = privacy.defaultVisibility.food). Same for PUT /foods/{id}.
+      responses:
+        '201': { description: FoodResponse }
+
+  /exercises:
+    get:
+      tags: [plans]
+      x-phase: 2
+      summary: Same visibility rules as GET /foods.
+      responses:
+        '200': { description: PageResponse of ExerciseResponse }
+    post:
+      tags: [plans]
+      x-phase: 2
+      summary: Existing endpoint; body accepts optional `visibility` (missing = privacy.defaultVisibility.exercise). Same for PUT /exercises/{id}.
+      responses:
+        '201': { description: ExerciseResponse }
+
+  # ---------- Phase 3: feed and explore ----------
+  /feed:
+    get:
+      tags: [feed]
+      x-phase: 3
+      summary: New foods, exercises and plans from accounts the caller follows, newest first
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/CursorSize'
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/ContentType' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FeedPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /explore/plans:
+    get:
+      tags: [feed]
+      x-phase: 3
+      summary: PUBLIC plans of everyone; POPULAR sorts by copyCount
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: sort
+          in: query
+          schema: { type: string, enum: [POPULAR, NEWEST], default: POPULAR }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlanPage' } } } }
+
+  /users/suggestions:
+    get:
+      tags: [feed]
+      x-phase: 3
+      summary: Accounts to follow (same goal first, not followed yet, most followers)
+      parameters:
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/UserCard' } } } }
+
+  # ---------- Phase 4: notifications, follow requests, blocks ----------
+  /notifications:
+    get:
+      summary: Notifications, newest first
+      tags: [notifications]
+      x-phase: 4
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/CursorSize'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPage' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /notifications/unread-count:
+    get:
+      summary: Number of unread notifications
+      tags: [notifications]
+      x-phase: 4
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UnreadCount' } } } }
+
+  /notifications/read:
+    post:
+      tags: [notifications]
+      x-phase: 4
+      summary: Mark notifications read; no ids (or an empty list) marks all
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { type: string }, maxItems: 100 }
+      responses:
+        '204': { description: Marked }
+
+  /users/me/follow-requests:
+    get:
+      summary: Pending follow requests to me, newest first
+      tags: [follow]
+      x-phase: 4
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/CursorSize'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UserCardPage' } } } }
+
+  /users/me/follow-requests/{id}:
+    put:
+      tags: [follow]
+      x-phase: 4
+      summary: Accept a follow request
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Accepted }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [follow]
+      x-phase: 4
+      summary: Decline a follow request
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Declined }
+
+  /users/{id}/block:
+    put:
+      tags: [safety]
+      x-phase: 4
+      summary: Block (idempotent). Also removes follows in both directions.
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Blocked }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      summary: Unblock
+      tags: [safety]
+      x-phase: 4
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '204': { description: Unblocked }
+
+  /users/me/blocks:
+    get:
+      summary: Accounts I blocked, newest first
+      tags: [safety]
+      x-phase: 4
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/CursorSize'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UserCardPage' } } } }
+
+# Realtime channel (phase 4, PR B5). OpenAPI has no STOMP support, so it is described here.
+x-websocket:
+  phase: 4
+  endpoint: /ws            # plain WebSocket + STOMP 1.2, no SockJS. Same host as the API, outside /api/v1.
+  auth: 'CONNECT frame header `Authorization: Bearer <accessToken>`. Invalid or expired token -> ERROR frame and close; client refreshes the token and reconnects.'
+  heartbeat: [10000, 10000]
+  subscriptions:
+    - destination: /user/queue/notifications
+      payload: { $ref: '#/components/schemas/NotificationPush' }
+  client-fallback: 'Reconnect with backoff 1s, 2s, 4s ... max 30s; while disconnected poll GET /notifications/unread-count every 60s.'
+  note: 'REST stays the source of truth; the socket only pushes new notifications.'
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    UserId: { name: id, in: path, required: true, schema: { type: string } }
+    PlanId: { name: id, in: path, required: true, schema: { type: string } }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque; send back nextCursor from the previous page. Missing = first page.
+      schema: { type: string }
+    CursorSize: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    NameQuery: { name: q, in: query, description: Filter by user name or full name, schema: { type: string, maxLength: 100 } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    PageSize: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+
+  responses:
+    BadRequest: { description: 'Invalid input (e.g. following yourself, bad cursor)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Forbidden: { description: 'Not allowed (e.g. follow lists hidden)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    NotFound: { description: 'Missing, not visible to the caller, or the owner blocked the caller', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+
+    Visibility: { type: string, enum: [PUBLIC, FOLLOWERS, PRIVATE] }
+    FollowState: { type: string, enum: [NONE, PENDING, FOLLOWING] }
+    ContentType: { type: string, enum: [FOOD, EXERCISE, PLAN] }
+
+    PublicUserResponse:
+      type: object
+      required: [id, userName]
+      properties:
+        id: { type: string }
+        userName: { type: string }
+        lastFirstName: { type: [string, 'null'] }
+        avatar: { type: [string, 'null'] }
+
+    UserCard:
+      type: object
+      required: [id, userName, followerCount, followState, followsYou]
+      properties:
+        id: { type: string }
+        userName: { type: string }
+        lastFirstName: { type: [string, 'null'] }
+        avatar: { type: [string, 'null'] }
+        bio: { type: [string, 'null'] }
+        followerCount: { type: integer, minimum: 0 }
+        followState: { $ref: '#/components/schemas/FollowState', description: 'viewer -> this user' }
+        followsYou: { type: boolean, description: 'this user -> viewer (ACTIVE only)' }
+
+    ProfileResponse:
+      type: object
+      required: [id, userName, privateAccount, counts, relationship, canView, createdAt]
+      properties:
+        id: { type: string }
+        userName: { type: string }
+        lastFirstName: { type: [string, 'null'] }
+        avatar: { type: [string, 'null'] }
+        bio: { type: [string, 'null'] }
+        privateAccount: { type: boolean }
+        counts:
+          type: object
+          required: [followers, following, foods, exercises, plans, likesReceived]
+          description: foods/exercises/plans count only what the viewer may see
+          properties:
+            followers: { type: integer, minimum: 0 }
+            following: { type: integer, minimum: 0 }
+            foods: { type: integer, minimum: 0 }
+            exercises: { type: integer, minimum: 0 }
+            plans: { type: integer, minimum: 0 }
+            likesReceived: { type: integer, minimum: 0, description: likes on all foods and exercises of this user }
+        relationship:
+          type: object
+          required: [self, followState, followsYou, blocked]
+          properties:
+            self: { type: boolean }
+            followState: { $ref: '#/components/schemas/FollowState' }
+            followsYou: { type: boolean }
+            blocked: { type: boolean, description: the viewer blocked this user }
+        canView:
+          type: object
+          required: [foods, exercises, plans, followLists, body]
+          properties:
+            foods: { type: boolean }
+            exercises: { type: boolean }
+            plans: { type: boolean }
+            followLists: { type: boolean }
+            body: { type: boolean }
+        body:
+          description: Only when canView.body
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                goal: { type: [string, 'null'], enum: [LOSE_WEIGHT, MAINTAIN, GAIN_MUSCLE, null] }
+                heightCm: { type: [number, 'null'] }
+                weightKg: { type: [number, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    PrivacySettings:
+      type: object
+      required: [privateAccount, defaultVisibility, showFollowLists, showBody]
+      properties:
+        privateAccount: { type: boolean, default: false, description: follows need approval (phase 4) }
+        defaultVisibility:
+          type: object
+          required: [food, exercise, plan]
+          properties:
+            food: { $ref: '#/components/schemas/Visibility', default: PUBLIC }
+            exercise: { $ref: '#/components/schemas/Visibility', default: PUBLIC }
+            plan: { $ref: '#/components/schemas/Visibility', default: PRIVATE }
+        showFollowLists: { type: boolean, default: true }
+        showBody: { type: boolean, default: false }
+
+    FollowResult:
+      type: object
+      required: [followState, followerCount]
+      properties:
+        followState: { $ref: '#/components/schemas/FollowState' }
+        followerCount: { type: integer, minimum: 0, description: the other user's follower count after the change }
+
+    UserCardPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorPageBase'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/UserCard' } }
+
+    CursorPageBase:
+      type: object
+      required: [items, nextCursor, hasNext]
+      properties:
+        items: { type: array }
+        nextCursor: { type: [string, 'null'] }
+        hasNext: { type: boolean }
+
+    PageBase:
+      type: object
+      required: [items, page, size, totalItems, totalPages, hasNext]
+      properties:
+        items: { type: array }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer }
+        totalPages: { type: integer }
+        hasNext: { type: boolean }
+
+    PlanResponse:
+      type: object
+      required: [id, userId, planName, dayStart, dayEnd, status, itemCount, doneCount, progress, visibility, owner, mine, copyCount]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        planName: { type: string }
+        dayStart: { type: string, format: date }
+        dayEnd: { type: string, format: date }
+        descPlan: { type: [string, 'null'] }
+        status: { type: string, enum: [IN_PROGRESS, COMPLETED] }
+        createdAt: { type: [string, 'null'], format: date-time }
+        itemCount: { type: integer }
+        doneCount: { type: integer, description: 0 for non-owners }
+        progress: { type: integer, description: 0 for non-owners }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        owner: { $ref: '#/components/schemas/PublicUserResponse' }
+        mine: { type: boolean }
+        copyCount: { type: integer, minimum: 0 }
+        copiedFrom:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [planId, owner]
+              properties:
+                planId: { type: string }
+                owner: { $ref: '#/components/schemas/PublicUserResponse' }
+
+    PlanPage:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PlanResponse' } }
+
+    DayPlanResponse:
+      type: object
+      description: Unchanged existing shape (see PlanController); listed for mocks.
+      required: [id, planId, dayName, date, items]
+      properties:
+        id: { type: string }
+        planId: { type: string }
+        dayName: { type: string }
+        date: { type: string, format: date }
+        note: { type: [string, 'null'] }
+        items: { type: array, items: { $ref: '#/components/schemas/PlanItemResponse' } }
+        extraCaloIn: { type: integer }
+        extraCaloOut: { type: integer }
+        caloIn: { type: integer }
+        caloOut: { type: integer }
+        plannedCaloIn: { type: integer }
+        plannedCaloOut: { type: integer }
+        itemCount: { type: integer }
+        doneCount: { type: integer }
+        skippedCount: { type: integer }
+
+    PlanItemResponse:
+      type: object
+      required: [id, kind, refId, name, done, skipped]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [MEAL, WORKOUT] }
+        refId: { type: string }
+        name: { type: string }
+        imageUrl: { type: [string, 'null'] }
+        mealType: { type: [string, 'null'], enum: [BREAKFAST, LUNCH, DINNER, SNACK, null] }
+        servings: { type: [number, 'null'] }
+        minutes: { type: [integer, 'null'] }
+        sets: { type: [integer, 'null'] }
+        reps: { type: [integer, 'null'] }
+        calories: { type: [integer, 'null'] }
+        time: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        done: { type: boolean }
+        doneAt: { type: [string, 'null'], format: date-time }
+        skipped: { type: boolean }
+
+    FoodSummary:
+      type: object
+      description: Existing FoodResponse (full shape in springdoc); phase 2 adds `visibility`.
+      required: [id, nameFood, likeCount, likedByMe, visibility]
+      additionalProperties: true
+      properties:
+        id: { type: string }
+        author: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/PublicUserResponse' }] }
+        nameFood: { type: string }
+        typeFood: { type: [string, 'null'] }
+        imageFood: { type: [string, 'null'] }
+        calo: { type: [integer, 'null'] }
+        likeCount: { type: integer }
+        saveCount: { type: integer }
+        likedByMe: { type: boolean }
+        savedByMe: { type: boolean }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        createdAt: { type: string, format: date-time }
+
+    ExerciseSummary:
+      type: object
+      description: Existing ExerciseResponse (full shape in springdoc); phase 2 adds `visibility`.
+      required: [id, nameExer, likeCount, likedByMe, visibility]
+      additionalProperties: true
+      properties:
+        id: { type: string }
+        author: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/PublicUserResponse' }] }
+        nameExer: { type: string }
+        typeExer: { type: [string, 'null'] }
+        imageExer: { type: [string, 'null'] }
+        calo: { type: [integer, 'null'] }
+        time: { type: [integer, 'null'] }
+        difficulty: { type: [string, 'null'] }
+        likeCount: { type: integer }
+        saveCount: { type: integer }
+        likedByMe: { type: boolean }
+        savedByMe: { type: boolean }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        createdAt: { type: string, format: date-time }
+
+    FeedItem:
+      type: object
+      required: [id, type, createdAt, author]
+      description: Exactly one of food / exercise / plan is set, matching type.
+      properties:
+        id: { type: string, description: 'activity id, stable key' }
+        type: { $ref: '#/components/schemas/ContentType' }
+        createdAt: { type: string, format: date-time }
+        author: { $ref: '#/components/schemas/PublicUserResponse' }
+        food: { $ref: '#/components/schemas/FoodSummary' }
+        exercise: { $ref: '#/components/schemas/ExerciseSummary' }
+        plan: { $ref: '#/components/schemas/PlanResponse' }
+
+    FeedPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorPageBase'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/FeedItem' } }
+
+    Notification:
+      type: object
+      required: [id, type, actor, target, read, createdAt]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [FOLLOW, FOLLOW_REQUEST, FOLLOW_ACCEPTED, LIKE_FOOD, LIKE_EXERCISE, PLAN_COPIED] }
+        actor: { $ref: '#/components/schemas/PublicUserResponse' }
+        target:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [type, id, title]
+              properties:
+                type: { $ref: '#/components/schemas/ContentType' }
+                id: { type: string }
+                title: { type: string }
+                image: { type: [string, 'null'] }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    NotificationPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorPageBase'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+
+    UnreadCount:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer, minimum: 0 }
+
+    NotificationPush:
+      type: object
+      description: STOMP message body on /user/queue/notifications
+      required: [notification, unreadCount]
+      properties:
+        notification: { $ref: '#/components/schemas/Notification' }
+        unreadCount: { type: integer, minimum: 0 }
+
