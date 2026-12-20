@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Lock } from 'lucide-react'
+import { Ban, Lock } from 'lucide-react'
 import { errorMessage } from '../../api/client'
 import { useProfile, usePublicUser } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
@@ -24,6 +24,11 @@ const OWN_TABS = [
   { value: 'liked', label: 'Đã thích' },
   { value: 'saved', label: 'Đã lưu' },
 ]
+
+/** Why someone else's content is hidden: a private account, or you blocked them. */
+const Locked = ({ name, blocked }) => (blocked
+  ? <EmptyState icon={Ban} title={`Bạn đã chặn ${name}`} description='Bỏ chặn để xem lại món ăn, bài tập và kế hoạch họ chia sẻ.' />
+  : <EmptyState icon={Lock} title='Đây là tài khoản riêng tư' description={`Theo dõi ${name} để xem món ăn, bài tập và kế hoạch họ chia sẻ.`} />)
 
 /** Goal, height and weight of someone who shares them (canView.body). */
 const PublicBody = ({ body }) => {
@@ -69,6 +74,7 @@ const ProfilePage = () => {
   const profile = own ? user : (social.data ?? other.data)
   const name = profile ? (profile.lastFirstName ?? profile.userName) : ''
   const canSeeContent = own || !social.data || social.data.canView.foods
+  const blocked = !own && Boolean(social.data?.relationship.blocked)
 
   return (
     <div className='mx-auto flex max-w-5xl flex-col gap-5 p-4 sm:p-6 lg:p-8'>
@@ -94,10 +100,7 @@ const ProfilePage = () => {
             <WeightCard />
           </div>
         )}
-        {tab === 'posted' && profile && !canSeeContent && (
-          <EmptyState icon={Lock} title='Đây là tài khoản riêng tư'
-            description={`Theo dõi ${name} để xem món ăn, bài tập và kế hoạch họ chia sẻ.`} />
-        )}
+        {tab === 'posted' && profile && !canSeeContent && <Locked name={name} blocked={blocked} />}
         {tab === 'posted' && profile && canSeeContent && (
           <CatalogShelf key={`posted-${id}`} id='posted' params={{ author: id, sort: 'NEWEST' }}
             empty={(config) => (own ? {
@@ -107,10 +110,7 @@ const ProfilePage = () => {
             } : { title: `${profile.lastFirstName ?? profile.userName} chưa đăng ${config.noun} nào` })} />
         )}
         {tab === 'plans' && profile && canSeeContent && <ProfilePlans key={`plans-${id}`} userId={id} own={own} name={name} />}
-        {tab === 'plans' && profile && !canSeeContent && (
-          <EmptyState icon={Lock} title='Đây là tài khoản riêng tư'
-            description={`Theo dõi ${name} để xem món ăn, bài tập và kế hoạch họ chia sẻ.`} />
-        )}
+        {tab === 'plans' && profile && !canSeeContent && <Locked name={name} blocked={blocked} />}
         {tab === 'liked' && (
           <CatalogShelf key='liked' id='liked' params={{ liked: true, sort: 'NEWEST' }}
             empty={(config) => ({ title: `Chưa thích ${config.noun} nào`, description: 'Bấm trái tim trong thư viện để thấy chúng ở đây.' })} />

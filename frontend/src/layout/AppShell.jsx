@@ -9,6 +9,8 @@ import { Avatar, Button, Menu, cn } from '../ui'
 import { Logo } from './Logo'
 import { navigation } from './navigation'
 import { ShellContext } from './shellContext'
+import { NotificationBell } from '../features/notifications/NotificationBell'
+import { RealtimeProvider } from '../realtime/RealtimeProvider'
 
 const THEMES = [
   { value: 'light', label: 'Sáng', icon: Sun },
@@ -70,6 +72,7 @@ const AppShell = () => {
   ]
 
   return (
+    <RealtimeProvider>
     <ShellContext.Provider value={shell}>
       <a href='#main' className='sr-only z-50 rounded-lg bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3'>
         Bỏ qua tới nội dung
@@ -98,6 +101,7 @@ const AppShell = () => {
                 <span className='sr-only xl:not-sr-only'>{label}</span>
               </NavLink>
             ))}
+            <NotificationBell />
           </nav>
           <div className='mt-auto flex flex-col items-center gap-3 xl:items-stretch'>
             <div className='hidden xl:block'><ThemeSwitch /></div>
@@ -125,6 +129,7 @@ const AppShell = () => {
           <header className='sticky top-0 z-40 flex h-14 items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 backdrop-blur lg:hidden'>
             <Logo />
             <div className='flex items-center gap-1'>
+              <NotificationBell variant='icon' />
               <Menu label='Tạo mới' align='end' items={createItems}
                 trigger={(props) => (
                   <Button {...props} size='icon' aria-label='Tạo mới'><Plus className='size-5' aria-hidden /></Button>
@@ -170,6 +175,7 @@ const AppShell = () => {
         </nav>
       </div>
     </ShellContext.Provider>
+    </RealtimeProvider>
   )
 }
 

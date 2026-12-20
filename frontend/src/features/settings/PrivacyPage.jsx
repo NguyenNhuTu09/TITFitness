@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { errorMessage } from '../../api/client'
-import { usePrivacy, useUpdatePrivacy } from '../../api/queries'
+import { useBlock, useBlocks, usePrivacy, useUpdatePrivacy } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
+import { useLoadMoreOnView } from '../../hooks/useLoadMoreOnView'
 import { PageHeader } from '../../layout/PageHeader'
-import { Button, Card, CardHeader, ErrorState, Skeleton, Switch, VisibilityPicker, useToast } from '../../ui'
+import { Avatar, Button, Card, CardHeader, ErrorState, Skeleton, Switch, VisibilityPicker, useToast } from '../../ui'
 
 const KINDS = [
   { key: 'food', label: 'Món ăn mới' },
@@ -62,6 +63,55 @@ const PrivacyForm = ({ initial }) => {
   )
 }
 
+/** Accounts you blocked, each with "Bỏ chặn". */
+const BlockedCard = () => {
+  const toast = useToast()
+  const blocks = useBlocks()
+  const unblock = useBlock()
+  const sentinel = useLoadMoreOnView(blocks)
+  const cards = blocks.data?.pages.flatMap((page) => page.items) ?? []
+
+  const release = (card, name) => unblock.mutate({ userId: card.id, block: false }, {
+    onSuccess: () => toast(`Đã bỏ chặn ${name}`),
+    onError: (error) => toast(errorMessage(error), { tone: 'danger' }),
+  })
+
+  return (
+    <Card>
+      <CardHeader title='Đã chặn' description='Những người này không xem được trang cá nhân và nội dung của bạn, và không theo dõi được bạn.' />
+      <div className='px-5 pb-4'>
+        {blocks.isPending && <Skeleton className='h-12 rounded-xl' />}
+        {blocks.isError && <ErrorState error={errorMessage(blocks.error)} onRetry={() => blocks.refetch()} />}
+        {blocks.isSuccess && cards.length === 0 && <p className='py-2 text-sm text-muted'>Bạn chưa chặn ai.</p>}
+        {cards.length > 0 && (
+          <ul aria-label='Tài khoản đã chặn' className='divide-y divide-line'>
+            {cards.map((card) => {
+              const name = card.lastFirstName ?? card.userName
+              const pending = unblock.isPending && unblock.variables?.userId === card.id
+              return (
+                <li key={card.id} className='flex items-center gap-3 py-2.5'>
+                  <Avatar src={card.avatar} name={name} />
+                  <span className='min-w-0 flex-1'>
+                    <span className='block truncate text-sm font-semibold text-ink'>{name}</span>
+                    <span className='block truncate text-xs text-muted'>@{card.userName}</span>
+                  </span>
+                  <Button size='sm' variant='secondary' loading={pending} onClick={() => release(card, name)}
+                    aria-label={`Bỏ chặn ${name}`}>Bỏ chặn</Button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {blocks.hasNextPage && (
+          <div ref={sentinel} className='pt-2'>
+            <Button variant='ghost' size='sm' loading={blocks.isFetchingNextPage} onClick={() => blocks.fetchNextPage()}>Xem thêm</Button>
+          </div>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 /** Settings › Privacy: private account, who sees follow lists and body, default visibility of new content. */
 const PrivacyPage = () => {
   const { user } = useAuth()
@@ -75,6 +125,7 @@ const PrivacyPage = () => {
       {privacy.isPending && <Skeleton className='h-96 rounded-card' />}
       {privacy.isError && <ErrorState error={errorMessage(privacy.error)} onRetry={() => privacy.refetch()} />}
       {privacy.data && <PrivacyForm key={JSON.stringify(privacy.data)} initial={privacy.data} />}
+      <BlockedCard />
     </div>
   )
 }

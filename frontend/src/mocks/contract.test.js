@@ -165,3 +165,56 @@ describe('social mocks follow the contract (phase 3)', () => {
     expect(cards.map((card) => card.id)).not.toContain('u1')
   })
 })
+
+describe('social mocks follow the contract (phase 4)', () => {
+  useMockServer()
+
+  it('notifications are a cursor page, newest first, and reading them lowers the unread count', async () => {
+    const page = await socialApi.notifications({ size: 5 })
+    expectSchema('NotificationPage', page)
+    const times = page.items.map((n) => n.createdAt)
+    expect(times).toEqual([...times].sort().reverse())
+    const unread = await socialApi.unreadCount()
+    expect(unread).toBeGreaterThan(0)
+    const first = page.items.find((n) => !n.read)
+    await socialApi.markRead([first.id])
+    expect(await socialApi.unreadCount()).toBe(unread - 1)
+    await socialApi.markRead()
+    expect(await socialApi.unreadCount()).toBe(0)
+  })
+
+  it('a private account gets follow requests to accept or decline', async () => {
+    const privacy = await socialApi.privacy()
+    await socialApi.updatePrivacy({ ...privacy, privateAccount: true })
+    const requests = await socialApi.followRequests()
+    expectSchema('UserCardPage', requests)
+    expect(requests.items.map((card) => card.id)).toEqual(expect.arrayContaining(['mock-user-10', 'mock-user-11']))
+    const followersBefore = (await socialApi.profile('u1')).counts.followers
+    await socialApi.acceptRequest('mock-user-10')
+    await socialApi.declineRequest('mock-user-11')
+    expect((await socialApi.followRequests()).items).toHaveLength(0)
+    expect((await socialApi.profile('u1')).counts.followers).toBe(followersBefore + 1)
+    await expect(socialApi.acceptRequest('mock-user-11')).rejects.toMatchObject({ response: { status: 404 } })
+  })
+
+  it('blocking ends follows both ways, hides content and lists the account', async () => {
+    await socialApi.follow('mock-user-2')
+    await socialApi.block('mock-user-2')
+    const blocked = await socialApi.profile('mock-user-2')
+    expectSchema('ProfileResponse', blocked)
+    expect(blocked.relationship).toMatchObject({ blocked: true, followState: 'NONE', followsYou: false })
+    expect(blocked.canView.foods).toBe(false)
+    const list = await socialApi.blocks()
+    expectSchema('UserCardPage', list)
+    expect(list.items.map((card) => card.id)).toEqual(['mock-user-2'])
+    expect((await socialApi.feed()).items.every((item) => item.author.id !== 'mock-user-2')).toBe(true)
+
+    await socialApi.unblock('mock-user-2')
+    expect((await socialApi.blocks()).items).toHaveLength(0)
+    expect((await socialApi.profile('mock-user-2')).relationship.blocked).toBe(false)
+  })
+
+  it('blocking myself is a 400', async () => {
+    await expect(socialApi.block('u1')).rejects.toMatchObject({ response: { status: 400 } })
+  })
+})

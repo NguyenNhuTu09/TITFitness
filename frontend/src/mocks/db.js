@@ -73,7 +73,7 @@ const createState = () => {
   follows.push({ follower: mockId(1), followee: mockId(12), status: 'PENDING', createdAt: ago(30) })
   follows.push({ follower: mockId(4), followee: mockId(12), status: 'PENDING', createdAt: ago(45) })
 
-  return { users, follows, blocks: [], content: createContent(users) }
+  return { users, follows, blocks: [], content: createContent(users), notifications: [], seq: 0 }
 }
 
 let state = createState()
@@ -88,6 +88,7 @@ export const db = {
   get follows() { return state.follows },
   get blocks() { return state.blocks },
   get content() { return state.content },
+  get notifications() { return state.notifications },
 }
 
 /**
@@ -112,7 +113,12 @@ export const ensureUser = (id, info = {}) => {
     state.users.set(id, user)
     ;[1, 2, 3, 5, 7].forEach((n, i) => {
       state.follows.push({ follower: mockId(n), followee: id, status: 'ACTIVE', createdAt: ago(60 * (i + 1)) })
+      addNotification(id, { type: 'FOLLOW', actorId: mockId(n), createdAt: ago(60 * (i + 1)), read: i > 1, silent: true })
     })
+    const food = state.content.foods[0]
+    addNotification(id, { type: 'LIKE_FOOD', actorId: mockId(4), target: { type: 'FOOD', id: food.id, title: food.nameFood, image: null }, createdAt: ago(25), silent: true })
+    const plan = state.content.plans[0]
+    addNotification(id, { type: 'PLAN_COPIED', actorId: mockId(9), target: { type: 'PLAN', id: plan.id, title: plan.planName, image: null }, createdAt: ago(300), read: true, silent: true })
   } else if (info.userName) {
     Object.assign(user, { userName: info.userName, lastFirstName: info.lastFirstName ?? null, avatar: info.avatar ?? null })
   }
@@ -142,6 +148,7 @@ export const follow = (viewerId, userId) => {
   const target = state.users.get(userId)
   const status = target?.privacy.privateAccount ? 'PENDING' : 'ACTIVE'
   state.follows.push({ follower: viewerId, followee: userId, status, createdAt: new Date().toISOString() })
+  addNotification(userId, { type: status === 'ACTIVE' ? 'FOLLOW' : 'FOLLOW_REQUEST', actorId: viewerId })
   return status === 'ACTIVE' ? 'FOLLOWING' : 'PENDING'
 }
 
@@ -168,6 +175,7 @@ export const userCard = (viewerId, user) => ({
 /** What `viewerId` may open on `user`'s profile. */
 export const canView = (viewerId, user) => {
   if (viewerId === user.id) return { foods: true, exercises: true, plans: true, followLists: true, body: true }
+  if (isBlocked(viewerId, user.id)) return { foods: false, exercises: false, plans: false, followLists: false, body: false }
   const open = !user.privacy.privateAccount || followState(viewerId, user.id) === 'FOLLOWING'
   return {
     foods: open,
@@ -211,7 +219,7 @@ export const profile = (viewerId, user, content = user.content) => {
 export const canSeeItem = (viewerId, ownerId, visibility) => {
   if (viewerId === ownerId) return true
   const owner = state.users.get(ownerId)
-  if (!owner || isBlocked(ownerId, viewerId)) return false
+  if (!owner || isBlocked(ownerId, viewerId) || isBlocked(viewerId, ownerId)) return false
   if (!canView(viewerId, owner).foods) return false
   if (visibility === 'PUBLIC') return true
   if (visibility === 'FOLLOWERS') return followState(viewerId, ownerId) === 'FOLLOWING'
@@ -255,3 +263,59 @@ export const contentCounts = (viewerId, userId) => {
     likesReceived: own.reduce((total, item) => total + item.likeCount, 0),
   }
 }
+
+// ---------- Phase 4: notifications, follow requests, blocks ----------
+
+const listeners = new Set()
+
+/** Called with (recipientId, NotificationPush) for every new notification; the WebSocket mock pushes it. */
+export const onNotification = (listener) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export const unreadCount = (userId) => state.notifications.filter((n) => n.recipient === userId && !n.read).length
+
+export const notificationResponse = (n) => ({
+  id: n.id,
+  type: n.type,
+  actor: publicUser(state.users.get(n.actorId)),
+  target: n.target ?? null,
+  read: n.read,
+  createdAt: n.createdAt,
+})
+
+/** Adds a notification for `recipientId` and tells the listeners (unless `silent`, for seed data). */
+export function addNotification(recipientId, { type, actorId, target = null, createdAt = new Date().toISOString(), read = false, silent = false }) {
+  state.seq += 1
+  const n = { id: `mock-notification-${state.seq}`, recipient: recipientId, type, actorId, target, read, createdAt }
+  state.notifications.push(n)
+  if (!silent) listeners.forEach((listener) => listener(recipientId, { notification: notificationResponse(n), unreadCount: unreadCount(recipientId) }))
+  return n
+}
+
+export const notificationsOf = (userId) =>
+  state.notifications.filter((n) => n.recipient === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+export const pendingRequests = (userId) =>
+  state.follows.filter((f) => f.followee === userId && f.status === 'PENDING').sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+export const acceptRequest = (userId, followerId) => {
+  const request = state.follows.find((f) => f.follower === followerId && f.followee === userId && f.status === 'PENDING')
+  if (!request) return false
+  request.status = 'ACTIVE'
+  addNotification(followerId, { type: 'FOLLOW_ACCEPTED', actorId: userId })
+  return true
+}
+
+export const block = (blocker, blocked) => {
+  if (!isBlocked(blocker, blocked)) state.blocks.push({ blocker, blocked, createdAt: new Date().toISOString() })
+  state.follows = state.follows.filter((f) => !((f.follower === blocker && f.followee === blocked) || (f.follower === blocked && f.followee === blocker)))
+}
+
+export const unblock = (blocker, blocked) => {
+  state.blocks = state.blocks.filter((b) => !(b.blocker === blocker && b.blocked === blocked))
+}
+
+export const blocksOf = (userId) =>
+  state.blocks.filter((b) => b.blocker === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))

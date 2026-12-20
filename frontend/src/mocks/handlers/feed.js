@@ -1,5 +1,5 @@
 import { HttpResponse } from 'msw'
-import { canSeeItem, catalogResponse, db, followState, followers, publicUser, planResponse, userCard } from '../db'
+import { canSeeItem, catalogResponse, db, followState, followers, isBlocked, publicUser, planResponse, userCard } from '../db'
 import { cursorPage, pageOf, problem, route } from '../utils'
 
 const TYPES = ['FOOD', 'EXERCISE', 'PLAN']
@@ -45,7 +45,7 @@ export const feedHandlers = [
     if (!Number.isInteger(size) || size < 1 || size > 20) return problem(400, 'size phải từ 1 đến 20')
     const goal = viewer.body?.goal
     const cards = [...db.users.values()]
-      .filter((u) => u.id !== viewerId && followState(viewerId, u.id) === 'NONE')
+      .filter((u) => u.id !== viewerId && followState(viewerId, u.id) === 'NONE' && !isBlocked(viewerId, u.id) && !isBlocked(u.id, viewerId))
       .sort((a, b) => Number(b.body?.goal === goal) - Number(a.body?.goal === goal) || followers(b.id).length - followers(a.id).length)
       .slice(0, size)
       .map((u) => userCard(viewerId, u))

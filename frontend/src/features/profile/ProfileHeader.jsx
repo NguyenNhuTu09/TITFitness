@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, Heart, KeyRound, Lock, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
+import { Ban, Camera, Heart, KeyRound, Lock, MoreHorizontal, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
 import { errorMessage } from '../../api/client'
 import { mediaApi, userApi } from '../../api/endpoints'
 import { useAuth } from '../../Context/useAuth'
 import { formatDate } from '../../Components/Utils/format'
 import { formatNumber } from '../../lib/format'
-import { Avatar, Button, Card, Menu, StatusBadge, useToast } from '../../ui'
+import { useBlock } from '../../api/queries'
+import { Avatar, Button, Card, ConfirmDialog, Menu, StatusBadge, useToast } from '../../ui'
 import { FollowButton } from '../social/FollowButton'
 import { EditProfileModal, PasswordModal } from './AccountModals'
 
@@ -29,6 +30,46 @@ const CountButton = ({ value, label, locked, onClick }) => {
 }
 
 const MAX_BYTES = 5 * 1024 * 1024
+
+/** Follow button plus a "…" menu to block; once blocked, a single "Bỏ chặn" button. */
+const OtherActions = ({ social, name }) => {
+  const toast = useToast()
+  const blockMutation = useBlock()
+  const [confirm, setConfirm] = useState(false)
+  const { blocked, followState, followsYou } = social.relationship
+
+  const setBlocked = (block) => blockMutation.mutate({ userId: social.id, block }, {
+    onSuccess: () => {
+      setConfirm(false)
+      toast(block ? `Đã chặn ${name}` : `Đã bỏ chặn ${name}`)
+    },
+    onError: (error) => toast(errorMessage(error), { tone: 'danger' }),
+  })
+
+  if (blocked) {
+    return (
+      <Button variant='secondary' loading={blockMutation.isPending} onClick={() => setBlocked(false)} className='self-start sm:self-center'>
+        Bỏ chặn
+      </Button>
+    )
+  }
+  return (
+    <div className='flex items-center gap-2 self-start sm:self-center'>
+      <FollowButton userId={social.id} name={name} followState={followState}
+        followsYou={followsYou} privateAccount={social.privateAccount} />
+      <Menu label={`Tuỳ chọn cho ${name}`}
+        items={[{ label: 'Chặn', icon: Ban, danger: true, onSelect: () => setConfirm(true) }]}
+        trigger={(props) => (
+          <Button {...props} size='icon' variant='ghost' aria-label={`Tuỳ chọn cho ${name}`}>
+            <MoreHorizontal className='size-4' aria-hidden />
+          </Button>
+        )} />
+      <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={() => setBlocked(true)}
+        loading={blockMutation.isPending} confirmLabel='Chặn' title={`Chặn ${name}?`}
+        description={`Hai bạn sẽ bỏ theo dõi nhau. ${name} sẽ không xem được trang cá nhân, nội dung và kế hoạch của bạn, và không được báo là đã bị chặn. Bạn có thể bỏ chặn trong Quyền riêng tư.`} />
+    </div>
+  )
+}
 
 /**
  * Photo, name, bio and follow counts. On your own profile: buttons to change them; on someone else's: follow.
@@ -125,10 +166,7 @@ export const ProfileHeader = ({ profile, social, own, onOpenList }) => {
           <Button variant='ghost' onClick={() => setDialog('password')}><KeyRound className='size-4' aria-hidden />Đổi mật khẩu</Button>
         </div>
       )}
-      {!own && social && !social.relationship.self && (
-        <FollowButton userId={social.id} name={name} followState={social.relationship.followState}
-          followsYou={social.relationship.followsYou} privateAccount={social.privateAccount} className='self-start sm:self-center' />
-      )}
+      {!own && social && !social.relationship.self && <OtherActions social={social} name={name} />}
       {own && <EditProfileModal open={dialog === 'profile'} onClose={() => setDialog(null)} user={profile} />}
       {own && <PasswordModal open={dialog === 'password'} onClose={() => setDialog(null)} />}
     </Card>

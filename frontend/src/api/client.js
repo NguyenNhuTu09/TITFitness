@@ -43,6 +43,9 @@ const refreshTokens = () => {
   return refreshPromise
 }
 
+/** Gets a new access token with the refresh token (shared with the 401 retry); for the WebSocket's CONNECT. */
+export const refreshAccessToken = () => refreshTokens()
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {

@@ -131,6 +131,17 @@ export const socialApi = {
   explorePlans: (params) => data(api.get('/explore/plans', { params })),
   /** People to follow: UserCard[]. */
   suggestions: (size = 5) => data(api.get('/users/suggestions', { params: { size } })),
+  /** Phase 4. Cursor page of Notification. */
+  notifications: (params) => data(api.get('/notifications', { params })),
+  unreadCount: () => data(api.get('/notifications/unread-count')).then((result) => result.count),
+  /** No ids marks all read. */
+  markRead: (ids) => api.post('/notifications/read', ids?.length ? { ids } : {}),
+  followRequests: (params) => data(api.get('/users/me/follow-requests', { params })),
+  acceptRequest: (id) => api.put(`/users/me/follow-requests/${id}`),
+  declineRequest: (id) => api.delete(`/users/me/follow-requests/${id}`),
+  block: (id) => api.put(`/users/${id}/block`),
+  unblock: (id) => api.delete(`/users/${id}/block`),
+  blocks: (params) => data(api.get('/users/me/blocks', { params })),
   privacy: () => data(api.get('/users/me/privacy')),
   updatePrivacy: (settings) => data(api.put('/users/me/privacy', settings)),
 }

@@ -49,6 +49,10 @@ export const keys = {
     feed: (type) => ['social', 'feed', type ?? 'ALL'],
     explore: (sort) => ['social', 'explore', sort],
     suggestions: (size) => ['social', 'suggestions', size],
+    notifications: () => ['social', 'notifications', 'list'],
+    unread: () => ['social', 'notifications', 'unread'],
+    requests: () => ['social', 'requests'],
+    blocks: () => ['social', 'blocks'],
   },
 }
 
@@ -567,3 +571,70 @@ export const useExplorePlans = (sort) =>
 
 export const useSuggestions = (size = 5) =>
   useQuery({ queryKey: keys.social.suggestions(size), queryFn: () => socialApi.suggestions(size), staleTime: 5 * 60_000 })
+
+const cursorList = (key, fetchPage, size = 20) => ({
+  queryKey: key,
+  queryFn: ({ pageParam }) => fetchPage({ cursor: pageParam ?? undefined, size }),
+  initialPageParam: null,
+  getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
+})
+
+export const useNotifications = () => useInfiniteQuery(cursorList(keys.social.notifications(), socialApi.notifications))
+
+/**
+ * Unread notifications for the bell. While the WebSocket is down (`poll`), asks every 60 s, as the contract's
+ * client-fallback says; while it is up, pushes keep the number current.
+ */
+export const useUnreadCount = ({ poll = true, enabled = true } = {}) =>
+  useQuery({
+    queryKey: keys.social.unread(),
+    queryFn: socialApi.unreadCount,
+    refetchInterval: poll ? 60_000 : false,
+    refetchIntervalInBackground: false,
+    enabled,
+  })
+
+/** Marks some (ids) or all (no ids) notifications read, at once on screen. */
+export const useMarkRead = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids) => socialApi.markRead(ids),
+    onMutate: (ids) => {
+      const only = ids?.length ? new Set(ids) : null
+      queryClient.setQueryData(keys.social.notifications(), (data) => data && {
+        ...data,
+        pages: data.pages.map((page) => ({ ...page, items: page.items.map((n) => (!only || only.has(n.id) ? { ...n, read: true } : n)) })),
+      })
+      queryClient.setQueryData(keys.social.unread(), (count) => (only ? Math.max(0, (count ?? 0) - only.size) : 0))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.social.unread() }),
+  })
+}
+
+export const useFollowRequests = ({ enabled = true } = {}) =>
+  useInfiniteQuery({ ...cursorList(keys.social.requests(), socialApi.followRequests), enabled })
+
+/** Accepts (accept: true) or declines a follow request: mutate({ userId, accept }). */
+export const useAnswerRequest = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, accept }) => (accept ? socialApi.acceptRequest(userId) : socialApi.declineRequest(userId)),
+    onSuccess: (_result, { userId }) => {
+      queryClient.setQueryData(keys.social.requests(), (data) => data && {
+        ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter((card) => card.id !== userId) })),
+      })
+      queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+    },
+  })
+}
+
+export const useBlocks = () => useInfiniteQuery(cursorList(keys.social.blocks(), socialApi.blocks))
+
+/** Blocks or unblocks: mutate({ userId, block: true | false }). Blocking also ends follows both ways. */
+export const useBlock = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, block }) => (block ? socialApi.block(userId) : socialApi.unblock(userId)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.social.all }),
+  })
+}
