@@ -27,7 +27,7 @@ import com.titfitness.support.IntegrationTest;
 class SocialContractTest extends IntegrationTest {
 
      /** Raise when the backend PR of the next phase is delivered. */
-     static final int DELIVERED_PHASE = 2;
+     static final int DELIVERED_PHASE = 3;
 
      private static final Path CONTRACT = Path.of("..", "docs", "api", "social-v1.yaml");
      private static final String PREFIX = "/api/v1";

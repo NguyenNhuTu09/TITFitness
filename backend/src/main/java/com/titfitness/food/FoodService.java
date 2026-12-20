@@ -30,6 +30,8 @@ import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.UserService;
 import com.titfitness.common.visibility.Visibility;
 import com.titfitness.social.visibility.VisibilityPolicy;
+import com.titfitness.social.ContentType;
+import com.titfitness.social.feed.ActivityService;
 import com.titfitness.user.UserStatsUpdater;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -52,6 +54,7 @@ public class FoodService {
      private final UserService userService;
      private final UserStatsUpdater userStats;
      private final VisibilityPolicy visibilityPolicy;
+     private final ActivityService activities;
 
      /** One page of foods that match every given filter; {@code null} filters are ignored. */
      /**
@@ -115,7 +118,9 @@ public class FoodService {
           apply(request, food);
           food.setVisibility(request.visibility() != null ? request.visibility()
                     : PrivacySettings.of(userService.getById(currentUser.id())).defaultVisibility().food());
-          return toResponse(foodRepository.save(food), currentUser.id());
+          Food saved = foodRepository.save(food);
+          activities.shared(ContentType.FOOD, saved.getId(), saved.getUserId(), saved.getVisibility(), saved.getCreatedAt());
+          return toResponse(saved, currentUser.id());
      }
 
      public FoodResponse update(String id, FoodRequest request, CurrentUser currentUser) {
@@ -125,7 +130,9 @@ public class FoodService {
           if (request.visibility() != null) {
                food.setVisibility(request.visibility());
           }
-          return toResponse(foodRepository.save(food), currentUser.id());
+          Food saved = foodRepository.save(food);
+          activities.shared(ContentType.FOOD, saved.getId(), saved.getUserId(), saved.getVisibility(), null);
+          return toResponse(saved, currentUser.id());
      }
 
      /** Like / unlike or save / unsave; idempotent. */
@@ -138,6 +145,7 @@ public class FoodService {
           Food food = getFood(id);
           currentUser.requireOwnerOrAdmin(food.getUserId());
           foodRepository.delete(food);
+          activities.removed(ContentType.FOOD, food.getId());
           // Likes on a deleted item no longer count for its author.
           userStats.add(food.getUserId(), UserStatsUpdater.LIKES_RECEIVED, -food.likeCount());
      }
@@ -160,7 +168,8 @@ public class FoodService {
           return toResponses(List.of(food), viewerId).getFirst();
      }
 
-     private List<FoodResponse> toResponses(List<Food> foods, String viewerId) {
+     /** Responses for many items, authors loaded in one query. */
+     public List<FoodResponse> toResponses(List<Food> foods, String viewerId) {
           Map<String, PublicUserResponse> authors = userService.publicProfiles(
                     foods.stream().map(Food::getUserId).toList());
           return foods.stream()

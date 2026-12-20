@@ -1,5 +1,9 @@
 package com.titfitness.seed;
 
+import com.titfitness.common.visibility.Visibility;
+import com.titfitness.social.follow.Follow;
+import com.titfitness.social.follow.FollowStatus;
+
 import com.titfitness.exercise.Exercise;
 import com.titfitness.food.Food;
 import com.titfitness.plan.DayPlan;
@@ -39,7 +43,7 @@ import org.bson.types.ObjectId;
 class DemoDataFactory {
 
      record DemoData(List<User> users, List<Food> foods, List<Exercise> exercises, List<Plan> plans,
-               List<DayPlan> dayPlans, List<BodyLog> bodyLogs) {
+               List<DayPlan> dayPlans, List<BodyLog> bodyLogs, List<Follow> follows) {
      }
 
      private final String passwordHash;
@@ -80,7 +84,27 @@ class DemoDataFactory {
           for (int i = 0; i < members.size(); i++) {
                bodyLogs.addAll(bodyProfileAndLogs(members.get(i), BODIES.get(i % BODIES.size())));
           }
-          return new DemoData(users, foods, exercises, plans, dayPlans, bodyLogs);
+          foods.forEach(food -> food.setVisibility(Visibility.PUBLIC));
+          exercises.forEach(exercise -> exercise.setVisibility(Visibility.PUBLIC));
+          // Finished plans are shared with everyone (Explore), the current ones with followers (feed).
+          for (Plan plan : plans) {
+               plan.setVisibility(plan.getStatus() == PlanStatus.COMPLETED ? Visibility.PUBLIC : Visibility.FOLLOWERS);
+               plan.setCopyCount(random.nextInt(12));
+          }
+          return new DemoData(users, foods, exercises, plans, dayPlans, bodyLogs, follows(users));
+     }
+
+     /** Every account follows the next three, so each has followers and a feed. */
+     private List<Follow> follows(List<User> users) {
+          List<Follow> follows = new ArrayList<>();
+          for (int i = 0; i < users.size(); i++) {
+               for (int step = 1; step <= 3 && step < users.size(); step++) {
+                    User followee = users.get((i + step) % users.size());
+                    follows.add(new Follow(users.get(i).getId(), followee.getId(), FollowStatus.ACTIVE,
+                              atStartOfDay(today.minusDays(20L + 3L * i + step))));
+               }
+          }
+          return follows;
      }
 
      /** Height, starting weight, activity, goal, weekly weight change (kg) for the regular demo users. */
