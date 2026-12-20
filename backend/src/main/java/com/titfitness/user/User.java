@@ -44,6 +44,15 @@ public class User {
      /** Height, weight, activity and goal; {@code null} until the user fills them in. */
      private BodyProfile body;
 
+     /** Short text on the public profile, at most 160 characters. */
+     private String bio;
+
+     /** {@code null} for accounts created before privacy settings existed: see {@link PrivacySettings#of}. */
+     private PrivacySettings privacy;
+
+     /** Follower / following / likes counters; {@code null} until the first change. */
+     private UserStats stats;
+
      @CreatedDate
      private Instant createdAt;
 

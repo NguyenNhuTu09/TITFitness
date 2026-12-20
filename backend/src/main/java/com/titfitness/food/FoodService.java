@@ -27,6 +27,7 @@ import com.titfitness.common.security.CurrentUser;
 import com.titfitness.food.dto.FoodRequest;
 import com.titfitness.food.dto.FoodResponse;
 import com.titfitness.user.UserService;
+import com.titfitness.user.UserStatsUpdater;
 import com.titfitness.user.dto.PublicUserResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,7 @@ public class FoodService {
      private final MongoTemplate mongoTemplate;
      private final ReactionService reactionService;
      private final UserService userService;
+     private final UserStatsUpdater userStats;
 
      /** One page of foods that match every given filter; {@code null} filters are ignored. */
      /**
@@ -124,6 +126,8 @@ public class FoodService {
           Food food = getFood(id);
           currentUser.requireOwnerOrAdmin(food.getUserId());
           foodRepository.delete(food);
+          // Likes on a deleted item no longer count for its author.
+          userStats.add(food.getUserId(), UserStatsUpdater.LIKES_RECEIVED, -food.likeCount());
      }
 
      private Food getFood(String id) {
