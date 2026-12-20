@@ -98,3 +98,34 @@ test('privacy settings are saved on the server', async ({ page }) => {
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(page.getByText('Đã lưu cài đặt quyền riêng tư')).toBeVisible()
 })
+
+test('a notification arrives live: someone uses my plan and the bell counts it without a reload', async ({ page, browser }) => {
+  // The demo user shares a public plan.
+  const planName = unique('Kế hoạch được dùng')
+  await page.goto('/app/plans?new=1')
+  const form = page.getByRole('dialog')
+  await form.getByLabel('Tên kế hoạch').fill(planName)
+  await form.getByRole('button', { name: '1 tuần' }).click()
+  await form.getByText('Công khai', { exact: true }).click()
+  await form.getByRole('button', { name: 'Tạo kế hoạch' }).click()
+  await expect(page.getByRole('heading', { name: planName })).toBeVisible()
+  const planUrl = page.url()
+
+  await page.goto('/app/notifications')
+  await expect(page.getByText('Trực tiếp')).toBeVisible() // the WebSocket is up
+  const bell = page.getByRole('link', { name: /^Thông báo/ }).first()
+  const unread = async () => Number(((await bell.getAttribute('aria-label')).match(/\d+/) ?? ['0'])[0])
+  const before = await unread()
+
+  // Bảo copies it in his own session.
+  const bao = await signInAsBao(browser)
+  await bao.page.goto(new URL(planUrl).pathname)
+  await bao.page.getByRole('button', { name: 'Dùng kế hoạch này' }).click()
+  await bao.page.getByRole('dialog').getByRole('button', { name: 'Thêm vào kế hoạch của tôi' }).click()
+  await expect(bao.page.getByText(/Dựa trên/)).toBeVisible()
+  await bao.close()
+
+  // Pushed over the socket: the list, the bell and a toast update with no reload.
+  await expect(page.getByRole('list', { name: 'Thông báo' }).getByText(`đã dùng kế hoạch “${planName}” của bạn`)).toBeVisible()
+  await expect(bell).toHaveAccessibleName(`Thông báo, ${before + 1} chưa đọc`)
+})

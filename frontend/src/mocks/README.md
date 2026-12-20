@@ -14,4 +14,4 @@ npm run dev                            # no mocks: everything goes to the real b
 - `contract.test.js` checks the mock answers against the schemas in the yaml, so the mocks cannot drift.
 - Tests use the same handlers through `src/test/mockServer.js` (`useMockServer()`).
 - When a backend phase merges, drop that phase from `VITE_MOCK_SOCIAL`; the handlers stay for tests.
-- Live on the real backend so far: phases 1–4 REST (PR 25, 27, 28, 29); the WebSocket comes with backend PR 30. Until then `VITE_REALTIME=1` turns notifications on against the real API. Mocked phases keep their own follow data, so a follow made on the real backend does not unlock mocked FOLLOWERS content.
+- Every phase, WebSocket included, is live on the real backend (PR 25, 27-30), so day-to-day work needs no flag. The mocks stay for unit tests and for trying the screens without a backend (`VITE_MOCK_SOCIAL=all`).
