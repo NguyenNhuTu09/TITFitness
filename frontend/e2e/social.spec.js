@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, unique } from './fixtures'
 
 /** Someone other than the demo user who posted a food, read from the library's own API response. */
 const findOtherAuthor = async (page) => {
@@ -52,4 +52,39 @@ test('privacy settings are saved on the server', async ({ page }) => {
   await after.click()
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(page.getByText('Đã lưu cài đặt quyền riêng tư')).toBeVisible()
+})
+
+test('another user shares a plan publicly; it shows on their profile, read only, and "Dùng kế hoạch này" copies it', async ({ page, browser }) => {
+  // Trần Quốc Bảo creates a public plan in a separate browser session.
+  const planName = unique('Kế hoạch chia sẻ')
+  const other = await browser.newContext({ storageState: { cookies: [], origins: [] }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })
+  const bao = await other.newPage()
+  await bao.goto('/login')
+  await bao.getByLabel('Email').fill('quocbao@titfitness.example')
+  await bao.getByLabel('Mật khẩu', { exact: true }).fill('Demo@12345')
+  await bao.getByRole('button', { name: 'Đăng nhập' }).click()
+  await expect(bao).toHaveURL(/\/app\//)
+  const baoId = await bao.evaluate(() => JSON.parse(atob(localStorage.getItem('titfitness.accessToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub)
+  await bao.goto('/app/plans?new=1')
+  const form = bao.getByRole('dialog')
+  await form.getByLabel('Tên kế hoạch').fill(planName)
+  await form.getByRole('button', { name: '1 tuần' }).click()
+  await form.getByText('Công khai', { exact: true }).click()
+  await form.getByRole('button', { name: 'Tạo kế hoạch' }).click()
+  await expect(bao.getByRole('heading', { name: planName })).toBeVisible()
+  await other.close()
+
+  // The demo user finds it on Bảo's profile and opens it read only.
+  await page.goto(`/app/users/${baoId}?tab=plans`)
+  await page.getByRole('link', { name: planName }).click()
+  await expect(page.getByRole('heading', { name: planName })).toBeVisible()
+  await expect(page.getByText('Chỉ xem')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Đánh dấu đã xong/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Dùng kế hoạch này' }).click()
+  const copy = page.getByRole('dialog')
+  await copy.getByRole('button', { name: 'Thêm vào kế hoạch của tôi' }).click()
+  // Now a plan of the demo user's own, linked to the original.
+  await expect(page.getByText(/Dựa trên/)).toBeVisible()
+  await expect(page.getByText('Chỉ xem')).toHaveCount(0)
 })
