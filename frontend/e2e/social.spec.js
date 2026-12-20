@@ -83,7 +83,9 @@ test('privacy settings are saved on the server', async ({ page }) => {
   await page.goto('/app/settings/privacy')
   const body = page.getByRole('switch', { name: 'Hiện chỉ số cơ thể' })
   const was = await body.isChecked()
-  await body.click()
+  // The checkbox itself is visually hidden behind the drawn switch; click its label like a person would.
+  const toggle = () => page.getByText('Hiện chỉ số cơ thể', { exact: true }).click()
+  await toggle()
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(page.getByText('Đã lưu cài đặt quyền riêng tư')).toBeVisible()
 
@@ -92,7 +94,7 @@ test('privacy settings are saved on the server', async ({ page }) => {
   if (was) await expect(after).not.toBeChecked()
   else await expect(after).toBeChecked()
   // Put it back so the test can run again.
-  await after.click()
+  await toggle()
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(page.getByText('Đã lưu cài đặt quyền riêng tư')).toBeVisible()
 })
