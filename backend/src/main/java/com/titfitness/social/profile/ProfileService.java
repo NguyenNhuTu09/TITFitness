@@ -1,11 +1,12 @@
 package com.titfitness.social.profile;
 
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import com.titfitness.common.visibility.Visibility;
 import com.titfitness.exercise.Exercise;
+import com.titfitness.social.visibility.VisibilityPolicy;
 import com.titfitness.food.Food;
 import com.titfitness.plan.Plan;
 import com.titfitness.social.dto.FollowState;
@@ -27,6 +28,7 @@ public class ProfileService {
      private final UserService userService;
      private final FollowService followService;
      private final MongoTemplate mongoTemplate;
+     private final VisibilityPolicy visibilityPolicy;
 
      public ProfileResponse profile(String viewerId, String userId) {
           User user = userService.getById(userId);
@@ -37,9 +39,9 @@ public class ProfileService {
           ProfileResponse.Counts counts = new ProfileResponse.Counts(
                     stats.getFollowers(),
                     stats.getFollowing(),
-                    access.content() ? count(Food.class, "userID", userId) : 0,
-                    access.content() ? count(Exercise.class, "userID", userId) : 0,
-                    access.self() ? count(Plan.class, "userId", userId) : 0,
+                    access.content() ? count(Food.class, "userID", viewerId, userId, Visibility.PUBLIC) : 0,
+                    access.content() ? count(Exercise.class, "userID", viewerId, userId, Visibility.PUBLIC) : 0,
+                    access.content() ? count(Plan.class, "userId", viewerId, userId, Visibility.PRIVATE) : 0,
                     stats.getLikesReceived());
           ProfileResponse.Relationship relationship = new ProfileResponse.Relationship(
                     access.self(),
@@ -53,8 +55,10 @@ public class ProfileService {
                     access.body() ? body(user.getBody()) : null, user.getCreatedAt());
      }
 
-     private long count(Class<?> type, String authorField, String userId) {
-          return mongoTemplate.count(Query.query(Criteria.where(authorField).is(userId)), type);
+     /** Items of the user that the viewer may see. */
+     private long count(Class<?> type, String authorField, String viewerId, String userId, Visibility missingAs) {
+          return mongoTemplate.count(Query.query(visibilityPolicy.ofAuthor(viewerId, authorField, userId, missingAs)),
+                    type);
      }
 
      private static ProfileResponse.Body body(BodyProfile body) {

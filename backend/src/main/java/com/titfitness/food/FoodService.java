@@ -26,7 +26,10 @@ import com.titfitness.food.dto.FoodFilter;
 import com.titfitness.common.security.CurrentUser;
 import com.titfitness.food.dto.FoodRequest;
 import com.titfitness.food.dto.FoodResponse;
+import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.UserService;
+import com.titfitness.common.visibility.Visibility;
+import com.titfitness.social.visibility.VisibilityPolicy;
 import com.titfitness.user.UserStatsUpdater;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -48,6 +51,7 @@ public class FoodService {
      private final ReactionService reactionService;
      private final UserService userService;
      private final UserStatsUpdater userStats;
+     private final VisibilityPolicy visibilityPolicy;
 
      /** One page of foods that match every given filter; {@code null} filters are ignored. */
      /**
@@ -89,9 +93,10 @@ public class FoodService {
                     base.add(ReactionService.by(Reaction.SAVE, viewerId));
                }
           }
-          if (filter.authorId() != null) {
-               base.add(Criteria.where("userID").is(filter.authorId()));
-          }
+          // FOLLOWERS items only appear when listing one author's items (profile), never in the library.
+          base.add(filter.authorId() != null
+                    ? visibilityPolicy.ofAuthor(viewerId, "userID", filter.authorId(), Visibility.PUBLIC)
+                    : VisibilityPolicy.library(viewerId, "userID", Visibility.PUBLIC));
           Map<String, Criteria> dimensions = new LinkedHashMap<>();
           dimensions.put("type", filter.type() == null ? null : Criteria.where("typeFood").is(filter.type()));
           dimensions.put("country", filter.country() == null ? null : Criteria.where("country").is(filter.country()));
@@ -99,14 +104,17 @@ public class FoodService {
           return new CatalogFacets.Filters(base, dimensions, filter.q());
      }
 
+     /** 404 also when the caller may not see it. */
      public FoodResponse findById(String id, String viewerId) {
-          return toResponse(getFood(id), viewerId);
+          return toResponse(getVisible(id, viewerId), viewerId);
      }
 
      public FoodResponse create(FoodRequest request, CurrentUser currentUser) {
           Food food = new Food();
           food.setUserId(currentUser.id());
           apply(request, food);
+          food.setVisibility(request.visibility() != null ? request.visibility()
+                    : PrivacySettings.of(userService.getById(currentUser.id())).defaultVisibility().food());
           return toResponse(foodRepository.save(food), currentUser.id());
      }
 
@@ -114,11 +122,15 @@ public class FoodService {
           Food food = getFood(id);
           currentUser.requireOwnerOrAdmin(food.getUserId());
           apply(request, food);
+          if (request.visibility() != null) {
+               food.setVisibility(request.visibility());
+          }
           return toResponse(foodRepository.save(food), currentUser.id());
      }
 
      /** Like / unlike or save / unsave; idempotent. */
      public ReactionResponse react(String id, Reaction reaction, String userId, boolean on) {
+          getVisible(id, userId);
           return reactionService.set(Food.class, id, reaction, userId, on);
      }
 
@@ -128,6 +140,15 @@ public class FoodService {
           foodRepository.delete(food);
           // Likes on a deleted item no longer count for its author.
           userStats.add(food.getUserId(), UserStatsUpdater.LIKES_RECEIVED, -food.likeCount());
+     }
+
+     /** The item if the viewer may see it; otherwise 404, as if it did not exist. */
+     public Food getVisible(String id, String viewerId) {
+          Food food = getFood(id);
+          if (!visibilityPolicy.canView(viewerId, food.getUserId(), food.getVisibility(), Visibility.PUBLIC)) {
+               throw new ResourceNotFoundException("Food " + id + " not found");
+          }
+          return food;
      }
 
      private Food getFood(String id) {

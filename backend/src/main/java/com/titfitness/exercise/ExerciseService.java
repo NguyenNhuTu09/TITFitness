@@ -26,7 +26,10 @@ import com.titfitness.exercise.dto.ExerciseFacets;
 import com.titfitness.exercise.dto.ExerciseFilter;
 import com.titfitness.exercise.dto.ExerciseRequest;
 import com.titfitness.exercise.dto.ExerciseResponse;
+import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.UserService;
+import com.titfitness.common.visibility.Visibility;
+import com.titfitness.social.visibility.VisibilityPolicy;
 import com.titfitness.user.UserStatsUpdater;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -46,6 +49,7 @@ public class ExerciseService {
      private final ExerciseRepository exerciseRepository;
      private final UserService userService;
      private final UserStatsUpdater userStats;
+     private final VisibilityPolicy visibilityPolicy;
      private final MongoTemplate mongoTemplate;
      private final ReactionService reactionService;
 
@@ -89,9 +93,10 @@ public class ExerciseService {
                     base.add(ReactionService.by(Reaction.SAVE, viewerId));
                }
           }
-          if (filter.authorId() != null) {
-               base.add(Criteria.where("userID").is(filter.authorId()));
-          }
+          // FOLLOWERS items only appear when listing one author's items (profile), never in the library.
+          base.add(filter.authorId() != null
+                    ? visibilityPolicy.ofAuthor(viewerId, "userID", filter.authorId(), Visibility.PUBLIC)
+                    : VisibilityPolicy.library(viewerId, "userID", Visibility.PUBLIC));
           if (filter.maxTime() != null) {
                base.add(Criteria.where("time").lte(filter.maxTime()));
           }
@@ -103,14 +108,17 @@ public class ExerciseService {
           return new CatalogFacets.Filters(base, dimensions, filter.q());
      }
 
+     /** 404 also when the caller may not see it. */
      public ExerciseResponse findById(String id, String viewerId) {
-          return toResponse(getExercise(id), viewerId);
+          return toResponse(getVisible(id, viewerId), viewerId);
      }
 
      public ExerciseResponse create(ExerciseRequest request, CurrentUser currentUser) {
           Exercise exercise = new Exercise();
           exercise.setUserId(currentUser.id());
           apply(request, exercise);
+          exercise.setVisibility(request.visibility() != null ? request.visibility()
+                    : PrivacySettings.of(userService.getById(currentUser.id())).defaultVisibility().exercise());
           return toResponse(exerciseRepository.save(exercise), currentUser.id());
      }
 
@@ -118,11 +126,15 @@ public class ExerciseService {
           Exercise exercise = getExercise(id);
           currentUser.requireOwnerOrAdmin(exercise.getUserId());
           apply(request, exercise);
+          if (request.visibility() != null) {
+               exercise.setVisibility(request.visibility());
+          }
           return toResponse(exerciseRepository.save(exercise), currentUser.id());
      }
 
      /** Like / unlike or save / unsave; idempotent. */
      public ReactionResponse react(String id, Reaction reaction, String userId, boolean on) {
+          getVisible(id, userId);
           return reactionService.set(Exercise.class, id, reaction, userId, on);
      }
 
@@ -132,6 +144,15 @@ public class ExerciseService {
           exerciseRepository.delete(exercise);
           // Likes on a deleted item no longer count for its author.
           userStats.add(exercise.getUserId(), UserStatsUpdater.LIKES_RECEIVED, -exercise.likeCount());
+     }
+
+     /** The item if the viewer may see it; otherwise 404, as if it did not exist. */
+     public Exercise getVisible(String id, String viewerId) {
+          Exercise exercise = getExercise(id);
+          if (!visibilityPolicy.canView(viewerId, exercise.getUserId(), exercise.getVisibility(), Visibility.PUBLIC)) {
+               throw new ResourceNotFoundException("Exercise " + id + " not found");
+          }
+          return exercise;
      }
 
      private Exercise getExercise(String id) {
