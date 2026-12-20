@@ -123,6 +123,8 @@ export const socialApi = {
   /** Params: cursor, size, q. */
   followers: (id, params) => data(api.get(`/users/${id}/followers`, { params })),
   following: (id, params) => data(api.get(`/users/${id}/following`, { params })),
+  /** Plans of a user that I may see, newest first (PageResponse; phase 2). */
+  userPlans: (id, params) => data(api.get(`/users/${id}/plans`, { params })),
   privacy: () => data(api.get('/users/me/privacy')),
   updatePrivacy: (settings) => data(api.put('/users/me/privacy', settings)),
 }

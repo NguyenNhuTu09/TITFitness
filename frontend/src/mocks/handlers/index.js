@@ -1,11 +1,13 @@
+import { contentHandlers } from './content'
 import { followHandlers } from './follow'
+import { planHandlers } from './plans'
 import { privacyHandlers } from './privacy'
 import { profileHandlers } from './profile'
 
 /** Mock handlers per contract phase (x-phase in docs/api/social-v1.yaml). */
 export const handlersByPhase = {
   1: [...privacyHandlers, ...followHandlers, ...profileHandlers],
-  2: [],
+  2: [...planHandlers, ...contentHandlers],
   3: [],
   4: [],
 }

@@ -3,6 +3,7 @@ import { CalendarDays } from 'lucide-react'
 import { Card, Progress, StatusBadge } from '../../ui'
 import { dateRange, daysBetween, planPhase, todayIso } from '../../lib/dates'
 import { planBadge } from './planLabels'
+import { VisibilityTag } from '../social/SharedPlanCard'
 import { PlanActions } from './PlanActions'
 
 export const PlanCard = ({ plan }) => {
@@ -15,7 +16,10 @@ export const PlanCard = ({ plan }) => {
   return (
     <Card className='relative flex flex-col gap-4 p-5 transition hover:border-accent-strong/40 focus-within:border-accent-strong/40'>
       <div className='flex items-start justify-between gap-3'>
-        <StatusBadge tone={badge.tone} icon={badge.icon}>{badge.label}</StatusBadge>
+        <div className='flex flex-wrap items-center gap-2'>
+          <StatusBadge tone={badge.tone} icon={badge.icon}>{badge.label}</StatusBadge>
+          {plan.visibility && <VisibilityTag visibility={plan.visibility} />}
+        </div>
         {/* Above the card-wide link so its own clicks don't open the plan. */}
         <PlanActions plan={plan} className='relative z-10 -mt-2 -mr-2' onDuplicated={(copy) => navigate(`/app/plans/${copy.id}`)} />
       </div>

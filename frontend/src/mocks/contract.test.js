@@ -4,7 +4,7 @@ import Ajv2020 from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
-import { socialApi } from '../api/endpoints'
+import { exerciseApi, foodApi, planApi, socialApi } from '../api/endpoints'
 import { useMockServer } from '../test/mockServer'
 
 // The mocks must answer exactly what docs/api/social-v1.yaml promises, so the screens built on them work with the backend.
@@ -73,5 +73,58 @@ describe('social mocks follow the contract (phase 1)', () => {
     const changed = { ...settings, showBody: true, defaultVisibility: { ...settings.defaultVisibility, food: 'FOLLOWERS' } }
     expect(await socialApi.updatePrivacy(changed)).toEqual(changed)
     expect(await socialApi.privacy()).toEqual(changed)
+  })
+})
+
+describe('social mocks follow the contract (phase 2)', () => {
+  useMockServer()
+
+  it('plans of a user: FOLLOWERS ones only after following', async () => {
+    const before = await socialApi.userPlans('mock-user-2')
+    expectSchema('PlanPage', before)
+    expect(before.items.map((p) => p.visibility)).toEqual(['PUBLIC'])
+    expect(before.items[0]).toMatchObject({ mine: false, doneCount: 0, progress: 0 })
+    await socialApi.follow('mock-user-2')
+    expect((await socialApi.userPlans('mock-user-2')).items.map((p) => p.visibility).sort()).toEqual(['FOLLOWERS', 'PUBLIC'])
+  })
+
+  it('someone else\'s plan is read only: no ticks, no day notes', async () => {
+    const { items: [shared] } = await socialApi.userPlans('mock-user-1')
+    expectSchema('PlanResponse', await planApi.findById(shared.id))
+    const days = await planApi.findDays(shared.id)
+    days.forEach((day) => expectSchema('DayPlanResponse', day))
+    expect(days.flatMap((d) => d.items).every((i) => !i.done && !i.skipped)).toBe(true)
+    expect(days.every((d) => d.note === null)).toBe(true)
+  })
+
+  it('a private plan of someone else is a 404', async () => {
+    await expect(planApi.findById('mock-plan-3')).rejects.toMatchObject({ response: { status: 404 } })
+  })
+
+  it('"Dùng kế hoạch này" makes a private copy and counts it', async () => {
+    const source = await planApi.findById('mock-plan-1')
+    const copy = await planApi.duplicate('mock-plan-1', { dayStart: '2027-01-04' })
+    expectSchema('PlanResponse', copy)
+    expect(copy).toMatchObject({ mine: true, visibility: 'PRIVATE', dayStart: '2027-01-04', copiedFrom: { planId: 'mock-plan-1' } })
+    expect((await planApi.findById('mock-plan-1')).copyCount).toBe(source.copyCount + 1)
+    expect((await planApi.findMine()).map((p) => p.id)).toContain(copy.id)
+  })
+
+  it('foods of an author carry visibility; FOLLOWERS ones need a follow', async () => {
+    const page = await foodApi.find({ author: 'mock-user-2' })
+    page.items.forEach((item) => expectSchema('FoodSummary', item))
+    expect(page.items.some((item) => item.visibility === 'FOLLOWERS')).toBe(false)
+    await socialApi.follow('mock-user-2')
+    const after = await foodApi.find({ author: 'mock-user-2' })
+    expect(after.items.some((item) => item.visibility === 'FOLLOWERS')).toBe(true)
+    expect(after.items.some((item) => item.visibility === 'PRIVATE')).toBe(false)
+    const exercises = await exerciseApi.find({ author: 'mock-user-2' })
+    exercises.items.forEach((item) => expectSchema('ExerciseSummary', item))
+  })
+
+  it('the library never lists FOLLOWERS items', async () => {
+    await socialApi.follow('mock-user-2')
+    const library = await foodApi.find({})
+    expect(library.items.every((item) => item.visibility === 'PUBLIC')).toBe(true)
   })
 })

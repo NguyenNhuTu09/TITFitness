@@ -5,15 +5,22 @@ import { useProfile, usePublicUser } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
 import { Button, EmptyState, ErrorState, Skeleton, TabPanel, Tabs } from '../../ui'
 import { FollowListModal } from '../social/FollowListModal'
+import { ProfilePlans } from '../social/ProfilePlans'
 import { GOALS } from '../onboarding/bodyOptions'
 import { BodyCard } from './BodyCard'
 import { CatalogShelf } from './CatalogShelf'
 import { ProfileHeader } from './ProfileHeader'
 import { WeightCard } from './WeightCard'
 
+const OTHER_TABS = [
+  { value: 'posted', label: 'Món ăn & bài tập' },
+  { value: 'plans', label: 'Kế hoạch' },
+]
+
 const OWN_TABS = [
   { value: 'overview', label: 'Tổng quan' },
   { value: 'posted', label: 'Đã đăng' },
+  { value: 'plans', label: 'Kế hoạch' },
   { value: 'liked', label: 'Đã thích' },
   { value: 'saved', label: 'Đã lưu' },
 ]
@@ -45,7 +52,9 @@ const ProfilePage = () => {
   const notFound = social.error?.response?.status === 404
   const other = usePublicUser(!own && social.isError && !notFound ? id : null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = own ? (searchParams.get('tab') ?? 'overview') : 'posted'
+  const tabs = own ? OWN_TABS : OTHER_TABS
+  const requested = searchParams.get('tab')
+  const tab = tabs.some((t) => t.value === requested) ? requested : tabs[0].value
   const list = ['followers', 'following'].includes(searchParams.get('list')) ? searchParams.get('list') : null
   const setParam = (name, value) => setSearchParams((current) => {
     const next = new URLSearchParams(current)
@@ -72,9 +81,10 @@ const ProfilePage = () => {
 
       {!own && social.data?.body && <PublicBody body={social.data.body} />}
 
-      {own && (
-        <Tabs id='profile' label='Mục hồ sơ' value={tab} tabs={OWN_TABS} className='self-start overflow-x-auto'
-          onChange={(value) => setParam('tab', value === 'overview' ? null : value)} />
+      {(own || canSeeContent) && (
+        <Tabs id='profile' label='Mục hồ sơ' value={tab} className='self-start overflow-x-auto'
+          tabs={tabs.map((t) => ({ ...t, count: !own && t.value === 'plans' ? social.data?.counts.plans : undefined }))}
+          onChange={(value) => setParam('tab', value === tabs[0].value ? null : value)} />
       )}
 
       <TabPanel tabsId='profile' value={tab} className='focus:outline-none'>
@@ -95,6 +105,11 @@ const ProfilePage = () => {
               description: `Chia sẻ ${config.noun} của bạn để mọi người thêm vào kế hoạch.`,
               action: <Button as={Link} to={`${config.path}/new`} size='sm'>{config.kind === 'food' ? 'Đăng món ăn' : 'Đăng bài tập'}</Button>,
             } : { title: `${profile.lastFirstName ?? profile.userName} chưa đăng ${config.noun} nào` })} />
+        )}
+        {tab === 'plans' && profile && canSeeContent && <ProfilePlans key={`plans-${id}`} userId={id} own={own} name={name} />}
+        {tab === 'plans' && profile && !canSeeContent && (
+          <EmptyState icon={Lock} title='Đây là tài khoản riêng tư'
+            description={`Theo dõi ${name} để xem món ăn, bài tập và kế hoạch họ chia sẻ.`} />
         )}
         {tab === 'liked' && (
           <CatalogShelf key='liked' id='liked' params={{ liked: true, sort: 'NEWEST' }}

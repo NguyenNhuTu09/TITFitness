@@ -2,7 +2,7 @@ import { Heart, Plus } from 'lucide-react'
 import { useReaction } from '../../api/queries'
 import { fallbackTo } from '../../Components/Utils/images'
 import { formatNumber } from '../../lib/format'
-import { Button, Card, StatusBadge, cn } from '../../ui'
+import { Button, Card, StatusBadge, VISIBILITY, cn } from '../../ui'
 import { DIFFICULTY_TONE } from './catalogConfig'
 import { ReactionButtons } from './ReactionButtons'
 
@@ -29,6 +29,16 @@ const LikeToggle = ({ kind, item, onError }) => {
  * One food or exercise in the library, as a compact grid card or a list row. The card opens the detail;
  * like and "add to plan" are separate buttons inside.
  */
+/** "Người theo dõi" / "Chỉ mình tôi" on the photo of an item that is not public. */
+const VisibilityChip = ({ visibility, className }) => {
+  const { label, icon: Icon } = VISIBILITY[visibility]
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur', className)}>
+      <Icon className='size-3' aria-hidden />{label}
+    </span>
+  )
+}
+
 export const CatalogCard = ({ config, item, view, selected, onSelect, onAdd, onReactionError }) => {
   const name = config.name(item)
   const image = config.image(item) || config.placeholder
@@ -81,6 +91,9 @@ export const CatalogCard = ({ config, item, view, selected, onSelect, onAdd, onR
         <img src={image} onError={fallbackTo(config.placeholder)} alt='' loading='lazy'
           className='aspect-[3/2] w-full rounded-xl bg-surface-2 object-cover' />
         {badge && <span className='absolute top-2 left-2'>{badge}</span>}
+        {item.visibility && item.visibility !== 'PUBLIC' && (
+          <VisibilityChip visibility={item.visibility} className={badge ? 'absolute bottom-2 left-2' : 'absolute top-2 left-2'} />
+        )}
         <LikeToggle kind={config.kind} item={item} onError={onReactionError} />
       </div>
       <div className='flex flex-1 flex-col gap-1 px-1'>

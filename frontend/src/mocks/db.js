@@ -6,6 +6,8 @@
  * foods) are added the first time a handler sees them, with their name from the real GET /users/{id}.
  */
 
+import { createContent, dayResponse } from './content'
+
 const MINUTE = 60_000
 const NOW = Date.now()
 const ago = (minutes) => new Date(NOW - minutes * MINUTE).toISOString()
@@ -54,8 +56,7 @@ const createState = () => {
         showFollowLists: n !== 6,
         showBody: n % 3 === 1,
       },
-      // What the profile shows until phase 2 mocks real content for these people.
-      content: { foods: 3 + ((n * 5) % 9), exercises: 2 + ((n * 3) % 7), plans: n % 4, likesReceived: 20 + n * 37 },
+      content: { foods: 0, exercises: 0, plans: 0, likesReceived: 0 }, // counted from db.content (contentCounts)
     })
   })
 
@@ -72,7 +73,7 @@ const createState = () => {
   follows.push({ follower: mockId(1), followee: mockId(12), status: 'PENDING', createdAt: ago(30) })
   follows.push({ follower: mockId(4), followee: mockId(12), status: 'PENDING', createdAt: ago(45) })
 
-  return { users, follows, blocks: [] }
+  return { users, follows, blocks: [], content: createContent(users) }
 }
 
 let state = createState()
@@ -86,6 +87,7 @@ export const db = {
   get users() { return state.users },
   get follows() { return state.follows },
   get blocks() { return state.blocks },
+  get content() { return state.content },
 }
 
 /**
@@ -200,5 +202,56 @@ export const profile = (viewerId, user, content = user.content) => {
     canView: view,
     body: view.body ? user.body : null,
     createdAt: user.createdAt,
+  }
+}
+
+// ---------- Phase 2: content visibility ----------
+
+/** Whether `viewerId` may see something of `ownerId` with this visibility (social-v1.yaml, phase 2). */
+export const canSeeItem = (viewerId, ownerId, visibility) => {
+  if (viewerId === ownerId) return true
+  const owner = state.users.get(ownerId)
+  if (!owner || isBlocked(ownerId, viewerId)) return false
+  if (!canView(viewerId, owner).foods) return false
+  if (visibility === 'PUBLIC') return true
+  if (visibility === 'FOLLOWERS') return followState(viewerId, ownerId) === 'FOLLOWING'
+  return false
+}
+
+/** A mock food or exercise as the API returns it to `viewerId`. */
+export const catalogResponse = (viewerId, item) => {
+  const { likedBy, savedBy, ...rest } = item
+  return { ...rest, likedByMe: likedBy.has(viewerId), savedByMe: savedBy.has(viewerId), updatedAt: item.createdAt }
+}
+
+const planDays = (planId) => state.content.days.get(planId) ?? []
+
+/** A mock plan as PlanResponse for `viewerId`. */
+export const planResponse = (viewerId, plan) => {
+  const mine = plan.userId === viewerId
+  const items = planDays(plan.id).flatMap((day) => day.items)
+  const doneCount = mine ? items.filter((i) => i.done).length : 0
+  const owner = state.users.get(plan.userId)
+  return {
+    id: plan.id, userId: plan.userId, planName: plan.planName, dayStart: plan.dayStart, dayEnd: plan.dayEnd, descPlan: plan.descPlan,
+    status: plan.status, createdAt: plan.createdAt, itemCount: items.length, doneCount,
+    progress: mine && items.length ? Math.round((doneCount / items.length) * 100) : 0,
+    visibility: plan.visibility, owner: owner ? publicUser(owner) : { id: plan.userId, userName: 'nguoidung', lastFirstName: null, avatar: null },
+    mine, copyCount: plan.copyCount, copiedFrom: plan.copiedFrom,
+  }
+}
+
+export const planDaysResponse = (viewerId, plan) => planDays(plan.id).map((day) => dayResponse(day, plan.userId === viewerId))
+
+/** Counts of what `viewerId` may see of a mock person, for the profile. */
+export const contentCounts = (viewerId, userId) => {
+  const { foods, exercises, plans } = state.content
+  const visible = (list, owner) => list.filter((item) => owner(item) === userId && canSeeItem(viewerId, userId, item.visibility))
+  const own = [...foods, ...exercises].filter((item) => item.author.id === userId)
+  return {
+    foods: visible(foods, (i) => i.author.id).length,
+    exercises: visible(exercises, (i) => i.author.id).length,
+    plans: visible(plans, (p) => p.userId).length,
+    likesReceived: own.reduce((total, item) => total + item.likeCount, 0),
   }
 }

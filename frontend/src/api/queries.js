@@ -45,6 +45,7 @@ export const keys = {
     /** `list` is 'followers' or 'following'. */
     list: (id, list, q) => ['social', list, id, q ?? ''],
     privacy: () => ['social', 'privacy'],
+    plans: (id) => ['social', 'plans', id],
   },
 }
 
@@ -180,6 +181,7 @@ export const useCreatePlan = () => {
     onSuccess: (plan) => {
       queryClient.setQueryData(keys.plans.detail(plan.id), plan)
       queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+      queryClient.invalidateQueries({ queryKey: ['social', 'plans'] })
     },
   })
 }
@@ -192,6 +194,7 @@ export const useUpdatePlan = () => {
     onSuccess: (plan) => {
       queryClient.setQueryData(keys.plans.detail(plan.id), plan)
       queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+      queryClient.invalidateQueries({ queryKey: ['social', 'plans'] })
     },
   })
 }
@@ -201,7 +204,12 @@ export const useDuplicatePlan = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ planId, ...body }) => planApi.duplicate(planId, body),
-    onSuccess: () => refreshPlanSummaries(queryClient),
+    onSuccess: (_copy, { planId }) => {
+      refreshPlanSummaries(queryClient)
+      // Someone else's plan now has one more copy.
+      queryClient.invalidateQueries({ queryKey: keys.plans.detail(planId) })
+      queryClient.invalidateQueries({ queryKey: ['social', 'plans'] })
+    },
   })
 }
 
@@ -517,3 +525,13 @@ export const useUpdatePrivacy = () => {
     },
   })
 }
+
+/** Plans of a user that I may see (phase 2), a page at a time. */
+export const useUserPlans = (id, { enabled = true } = {}) =>
+  useInfiniteQuery({
+    queryKey: keys.social.plans(id),
+    queryFn: ({ pageParam }) => socialApi.userPlans(id, { page: pageParam, size: 12 }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    enabled: Boolean(id) && enabled,
+  })

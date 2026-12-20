@@ -89,3 +89,36 @@ export const matches = (text, q) => {
   const fold = (s) => (s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
   return fold(text).includes(fold(q))
 }
+
+export const isTestMode = IS_TEST
+
+/**
+ * Sends the request on to the real backend (optionally to `url`, with another JSON `body`) and returns the parsed
+ * JSON as { ok, status, data, response }. In tests there is no backend: returns null.
+ */
+export const forward = async (request, { url = request.url, method = request.method, body } = {}) => {
+  if (IS_TEST) return null
+  const headers = new Headers(request.headers)
+  headers.delete('content-length')
+  const init = { method, headers }
+  if (body !== undefined) {
+    init.body = JSON.stringify(body)
+    headers.set('Content-Type', 'application/json')
+  } else if (!['GET', 'HEAD'].includes(method)) {
+    init.body = await request.clone().text()
+  }
+  const response = await fetch(bypass(new Request(url, init)))
+  const text = await response.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  return { ok: response.ok, status: response.status, data, response: () => new Response(text, { status: response.status, headers: response.headers }) }
+}
+
+/** One PageResponse of `items` for ?page and ?size. */
+export const pageOf = (items, url, defaultSize = 20) => {
+  const page = Math.max(0, Number(url.searchParams.get('page') ?? 0))
+  const size = Math.min(100, Math.max(1, Number(url.searchParams.get('size') ?? defaultSize)))
+  const totalItems = items.length
+  const totalPages = Math.ceil(totalItems / size)
+  return { items: items.slice(page * size, page * size + size), page, size, totalItems, totalPages, hasNext: page + 1 < totalPages }
+}
