@@ -33,6 +33,9 @@ import com.titfitness.common.web.PageResponse;
 import com.titfitness.social.visibility.VisibilityPolicy;
 import com.titfitness.social.ContentType;
 import com.titfitness.social.feed.ActivityService;
+import com.titfitness.social.block.Blocks;
+import com.titfitness.social.event.SocialEvents;
+import org.springframework.context.ApplicationEventPublisher;
 import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.UserService;
 import com.titfitness.user.dto.PublicUserResponse;
@@ -65,6 +68,8 @@ public class PlanService {
      private final UserService userService;
      private final VisibilityPolicy visibilityPolicy;
      private final ActivityService activities;
+     private final Blocks blocks;
+     private final ApplicationEventPublisher events;
 
      public List<PlanResponse> findMine(CurrentUser currentUser) {
           List<Plan> plans = planRepository.findByUserIdOrderByDayStartDesc(currentUser.id());
@@ -88,7 +93,8 @@ public class PlanService {
 
      /** PUBLIC plans of everyone, most copied first (POPULAR) or newest first. */
      public PageResponse<PlanResponse> explore(String viewerId, ExploreSort sort, Pageable pageable) {
-          Query query = Query.query(Criteria.where("visibility").is(Visibility.PUBLIC));
+          Query query = Query.query(Criteria.where("visibility").is(Visibility.PUBLIC)
+                    .and("userId").nin(blocks.blockersOf(viewerId)));
           long total = mongoTemplate.count(query, Plan.class);
           Sort order = sort == ExploreSort.POPULAR
                     ? Sort.by(Sort.Order.desc("copyCount"), Sort.Order.desc("createdAt"), Sort.Order.desc("_id"))
@@ -184,6 +190,7 @@ public class PlanService {
           if (fromOther) {
                mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(source.getId())),
                          new Update().inc("copyCount", 1), Plan.class);
+               events.publishEvent(new SocialEvents.PlanCopied(source.getId(), source.getUserId(), currentUser.id()));
           }
           return toResponse(saved, days, currentUser.id());
      }

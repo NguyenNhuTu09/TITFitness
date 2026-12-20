@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import com.titfitness.social.block.Blocks;
 import com.titfitness.social.dto.UserCard;
 import com.titfitness.social.follow.Follow;
 import com.titfitness.user.User;
@@ -28,6 +29,7 @@ public class SuggestionService {
      private final MongoTemplate mongoTemplate;
      private final UserService userService;
      private final UserCards userCards;
+     private final Blocks blocks;
 
      public List<UserCard> suggestions(String viewerId, int size) {
           if (size < 1 || size > MAX_SIZE) {
@@ -36,6 +38,7 @@ public class SuggestionService {
           User viewer = userService.getById(viewerId);
           Set<String> excluded = new HashSet<>(excludedIds(viewerId));
           excluded.add(viewerId);
+          excluded.addAll(blocks.eitherWay(viewerId));
 
           List<String> ids = new ArrayList<>();
           var goal = viewer.getBody() == null ? null : viewer.getBody().getGoal();

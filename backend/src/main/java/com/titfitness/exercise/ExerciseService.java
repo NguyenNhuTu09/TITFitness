@@ -99,7 +99,7 @@ public class ExerciseService {
           // FOLLOWERS items only appear when listing one author's items (profile), never in the library.
           base.add(filter.authorId() != null
                     ? visibilityPolicy.ofAuthor(viewerId, "userID", filter.authorId(), Visibility.PUBLIC)
-                    : VisibilityPolicy.library(viewerId, "userID", Visibility.PUBLIC));
+                    : visibilityPolicy.library(viewerId, "userID", Visibility.PUBLIC));
           if (filter.maxTime() != null) {
                base.add(Criteria.where("time").lte(filter.maxTime()));
           }
