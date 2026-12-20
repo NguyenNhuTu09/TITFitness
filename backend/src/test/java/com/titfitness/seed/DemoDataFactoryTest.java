@@ -85,4 +85,16 @@ class DemoDataFactoryTest {
 
           assertThat(data.plans()).extracting(Plan::getUserId).allMatch(memberIds::contains);
      }
+
+     @Test
+     void usersFollowEachOtherAndShareContent() {
+          assertThat(data.follows()).isNotEmpty().allSatisfy(follow -> {
+               assertThat(follow.getFollowerId()).isNotEqualTo(follow.getFolloweeId());
+               assertThat(follow.getStatus()).isEqualTo(com.titfitness.social.follow.FollowStatus.ACTIVE);
+          });
+          assertThat(data.follows()).extracting(f -> f.getFollowerId() + ">" + f.getFolloweeId()).doesNotHaveDuplicates();
+          assertThat(data.plans()).extracting(Plan::getVisibility)
+                    .contains(com.titfitness.common.visibility.Visibility.PUBLIC,
+                              com.titfitness.common.visibility.Visibility.FOLLOWERS);
+     }
 }

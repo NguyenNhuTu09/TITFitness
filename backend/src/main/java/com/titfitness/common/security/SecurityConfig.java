@@ -58,7 +58,7 @@ public class SecurityConfig {
                                         "/api/v1/auth/refresh",
                                         "/api/v1/auth/logout").permitAll()
                               .requestMatchers(HttpMethod.GET, "/api/v1/users").hasRole("ADMIN")
-                              .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
+                              .requestMatchers(HttpMethod.GET, "/api/v1/users/me", "/api/v1/users/suggestions").authenticated()
                               .requestMatchers(HttpMethod.GET, "/api/v1/users/*").permitAll()
                               // Recipes and exercises are public to read; writing needs a login.
                               .requestMatchers(HttpMethod.GET, "/api/v1/foods/**", "/api/v1/exercises/**").permitAll()
