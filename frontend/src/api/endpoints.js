@@ -110,3 +110,38 @@ export const mediaApi = {
     return stored.url
   },
 }
+
+/** Follow, profiles and privacy (docs/api/social-v1.yaml, phase 1). Lists are cursor pages: { items, nextCursor, hasNext }. */
+export const socialApi = {
+  /** ProfileResponse: counts, relationship to me and what I may open (canView). */
+  profile: (id) => data(api.get(`/users/${id}/profile`)),
+  /** Follows, or asks to for a private account. Returns { followState, followerCount }. */
+  follow: (id) => data(api.put(`/users/${id}/follow`)),
+  /** Unfollows or cancels a pending request. Returns { followState, followerCount }. */
+  unfollow: (id) => data(api.delete(`/users/${id}/follow`)),
+  removeFollower: (id) => api.delete(`/users/me/followers/${id}`),
+  /** Params: cursor, size, q. */
+  followers: (id, params) => data(api.get(`/users/${id}/followers`, { params })),
+  following: (id, params) => data(api.get(`/users/${id}/following`, { params })),
+  /** Plans of a user that I may see, newest first (PageResponse; phase 2). */
+  userPlans: (id, params) => data(api.get(`/users/${id}/plans`, { params })),
+  /** New foods, exercises and plans of people I follow: cursor page of FeedItem. Params: cursor, size, type. */
+  feed: (params) => data(api.get('/feed', { params })),
+  /** PUBLIC plans of everyone (PageResponse). Params: page, size, sort = POPULAR | NEWEST. */
+  explorePlans: (params) => data(api.get('/explore/plans', { params })),
+  /** People to follow: UserCard[]. */
+  suggestions: (size = 5) => data(api.get('/users/suggestions', { params: { size } })),
+  /** Phase 4. Cursor page of Notification. */
+  notifications: (params) => data(api.get('/notifications', { params })),
+  unreadCount: () => data(api.get('/notifications/unread-count')).then((result) => result.count),
+  /** No ids marks all read. */
+  markRead: (ids) => api.post('/notifications/read', ids?.length ? { ids } : {}),
+  followRequests: (params) => data(api.get('/users/me/follow-requests', { params })),
+  acceptRequest: (id) => api.put(`/users/me/follow-requests/${id}`),
+  declineRequest: (id) => api.delete(`/users/me/follow-requests/${id}`),
+  block: (id) => api.put(`/users/${id}/block`),
+  unblock: (id) => api.delete(`/users/${id}/block`),
+  blocks: (params) => data(api.get('/users/me/blocks', { params })),
+  privacy: () => data(api.get('/users/me/privacy')),
+  updatePrivacy: (settings) => data(api.put('/users/me/privacy', settings)),
+}

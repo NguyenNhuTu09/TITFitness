@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { exerciseApi, foodApi, planApi, statsApi, userApi } from './endpoints'
+import { exerciseApi, foodApi, planApi, socialApi, statsApi, userApi } from './endpoints'
 
 /**
  * Query keys in one place, so a mutation can invalidate exactly what it changed:
@@ -38,6 +38,21 @@ export const keys = {
   },
   users: {
     detail: (id) => ['users', 'detail', id],
+  },
+  social: {
+    all: ['social'],
+    profile: (id) => ['social', 'profile', id],
+    /** `list` is 'followers' or 'following'. */
+    list: (id, list, q) => ['social', list, id, q ?? ''],
+    privacy: () => ['social', 'privacy'],
+    plans: (id) => ['social', 'plans', id],
+    feed: (type) => ['social', 'feed', type ?? 'ALL'],
+    explore: (sort) => ['social', 'explore', sort],
+    suggestions: (size) => ['social', 'suggestions', size],
+    notifications: () => ['social', 'notifications', 'list'],
+    unread: () => ['social', 'notifications', 'unread'],
+    requests: () => ['social', 'requests'],
+    blocks: () => ['social', 'blocks'],
   },
 }
 
@@ -173,6 +188,7 @@ export const useCreatePlan = () => {
     onSuccess: (plan) => {
       queryClient.setQueryData(keys.plans.detail(plan.id), plan)
       queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+      queryClient.invalidateQueries({ queryKey: ['social', 'plans'] })
     },
   })
 }
@@ -185,6 +201,7 @@ export const useUpdatePlan = () => {
     onSuccess: (plan) => {
       queryClient.setQueryData(keys.plans.detail(plan.id), plan)
       queryClient.invalidateQueries({ queryKey: keys.plans.mine() })
+      queryClient.invalidateQueries({ queryKey: ['social', 'plans'] })
     },
   })
 }
@@ -194,7 +211,12 @@ export const useDuplicatePlan = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ planId, ...body }) => planApi.duplicate(planId, body),
-    onSuccess: () => refreshPlanSummaries(queryClient),
+    onSuccess: (_copy, { planId }) => {
+      refreshPlanSummaries(queryClient)
+      // Someone else's plan now has one more copy.
+      queryClient.invalidateQueries({ queryKey: keys.plans.detail(planId) })
+      queryClient.invalidateQueries({ queryKey: ['social', 'plans'] })
+    },
   })
 }
 
@@ -413,3 +435,206 @@ export const useUpdateBody = () => {
 }
 
 export const useEnergy = () => useQuery({ queryKey: keys.me.energy(), queryFn: userApi.energy })
+
+// ---------- Social: follow, profiles, privacy (docs/api/social-v1.yaml) ----------
+
+export const useProfile = (id) =>
+  useQuery({ queryKey: keys.social.profile(id), queryFn: () => socialApi.profile(id), enabled: Boolean(id) })
+
+/** Followers or following of a user (`list`: 'followers' | 'following'), loaded a page at a time; `q` filters by name. */
+export const useFollowList = (id, list, q, { enabled = true } = {}) =>
+  useInfiniteQuery({
+    queryKey: keys.social.list(id, list, q),
+    queryFn: ({ pageParam }) => socialApi[list](id, { cursor: pageParam ?? undefined, size: 20, q: q || undefined }),
+    initialPageParam: null,
+    getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
+    enabled: Boolean(id) && enabled,
+    placeholderData: keepPreviousData,
+  })
+
+/** Sets followState of `userId` in every cached profile and follow list, and returns how to undo it. */
+const patchFollowState = (queryClient, userId, followState, followerCount) => {
+  const snapshots = queryClient.getQueriesData({ queryKey: keys.social.all })
+  queryClient.setQueriesData({ queryKey: keys.social.all }, (data) => {
+    if (!data) return data
+    if (Array.isArray(data)) {
+      return data.map((card) => (card?.id === userId && 'followState' in card
+        ? { ...card, followState, followerCount: followerCount ?? card.followerCount }
+        : card))
+    }
+    if (data.pages) {
+      return {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          items: page.items?.map((card) => (card.id === userId && 'followState' in card
+            ? { ...card, followState, followerCount: followerCount ?? card.followerCount }
+            : card)),
+        })),
+      }
+    }
+    if (data.relationship && data.id === userId) {
+      return {
+        ...data,
+        relationship: { ...data.relationship, followState },
+        counts: { ...data.counts, followers: followerCount ?? data.counts.followers },
+      }
+    }
+    return data
+  })
+  return () => snapshots.forEach(([key, value]) => queryClient.setQueryData(key, value))
+}
+
+/** Plus or minus one follower, as the optimistic count while the request runs. */
+const guessFollowers = (queryClient, userId, from, to) => {
+  const current = queryClient.getQueryData(keys.social.profile(userId))?.counts.followers
+  if (current == null) return undefined
+  return current + (to === 'FOLLOWING' ? 1 : 0) - (from === 'FOLLOWING' ? 1 : 0)
+}
+
+/**
+ * Follows or unfollows at once on screen: mutate({ userId, follow: true | false, privateAccount, from }).
+ * Following a private account shows "Đã gửi yêu cầu" (PENDING). Rolled back if the server refuses.
+ */
+export const useFollow = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, follow }) => (follow ? socialApi.follow(userId) : socialApi.unfollow(userId)),
+    onMutate: async ({ userId, follow, privateAccount, from = 'NONE' }) => {
+      await queryClient.cancelQueries({ queryKey: keys.social.all })
+      const next = follow ? (privateAccount ? 'PENDING' : 'FOLLOWING') : 'NONE'
+      return { undo: patchFollowState(queryClient, userId, next, guessFollowers(queryClient, userId, from, next)) }
+    },
+    onError: (_error, _vars, context) => context?.undo(),
+    onSuccess: (result, { userId }) => {
+      patchFollowState(queryClient, userId, result.followState, result.followerCount)
+    },
+    onSettled: () => {
+      // My own "following" count and lists changed; the other profile already has the server's numbers.
+      queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+      // The feed shows (or stops showing) that person's posts.
+      queryClient.invalidateQueries({ queryKey: ['social', 'feed'] })
+    },
+  })
+}
+
+/** Removes someone from my followers. */
+export const useRemoveFollower = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId) => socialApi.removeFollower(userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.social.all }),
+  })
+}
+
+export const usePrivacy = () => useQuery({ queryKey: keys.social.privacy(), queryFn: socialApi.privacy })
+
+export const useUpdatePrivacy = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: socialApi.updatePrivacy,
+    onSuccess: (settings) => {
+      queryClient.setQueryData(keys.social.privacy(), settings)
+      queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+    },
+  })
+}
+
+/** Plans of a user that I may see (phase 2), a page at a time. */
+export const useUserPlans = (id, { enabled = true } = {}) =>
+  useInfiniteQuery({
+    queryKey: keys.social.plans(id),
+    queryFn: ({ pageParam }) => socialApi.userPlans(id, { page: pageParam, size: 12 }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    enabled: Boolean(id) && enabled,
+  })
+
+/** The feed, a cursor page at a time; `type` is FOOD, EXERCISE, PLAN or empty for all. */
+export const useFeed = (type) =>
+  useInfiniteQuery({
+    queryKey: keys.social.feed(type),
+    queryFn: ({ pageParam }) => socialApi.feed({ cursor: pageParam ?? undefined, size: 10, type: type || undefined }),
+    initialPageParam: null,
+    getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
+  })
+
+/** Khám phá: public plans of everyone, POPULAR (most copied) or NEWEST. */
+export const useExplorePlans = (sort) =>
+  useInfiniteQuery({
+    queryKey: keys.social.explore(sort),
+    queryFn: ({ pageParam }) => socialApi.explorePlans({ page: pageParam, size: 12, sort }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+  })
+
+export const useSuggestions = (size = 5) =>
+  useQuery({ queryKey: keys.social.suggestions(size), queryFn: () => socialApi.suggestions(size), staleTime: 5 * 60_000 })
+
+const cursorList = (key, fetchPage, size = 20) => ({
+  queryKey: key,
+  queryFn: ({ pageParam }) => fetchPage({ cursor: pageParam ?? undefined, size }),
+  initialPageParam: null,
+  getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
+})
+
+export const useNotifications = () => useInfiniteQuery(cursorList(keys.social.notifications(), socialApi.notifications))
+
+/**
+ * Unread notifications for the bell. While the WebSocket is down (`poll`), asks every 60 s, as the contract's
+ * client-fallback says; while it is up, pushes keep the number current.
+ */
+export const useUnreadCount = ({ poll = true, enabled = true } = {}) =>
+  useQuery({
+    queryKey: keys.social.unread(),
+    queryFn: socialApi.unreadCount,
+    refetchInterval: poll ? 60_000 : false,
+    refetchIntervalInBackground: false,
+    enabled,
+  })
+
+/** Marks some (ids) or all (no ids) notifications read, at once on screen. */
+export const useMarkRead = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids) => socialApi.markRead(ids),
+    onMutate: (ids) => {
+      const only = ids?.length ? new Set(ids) : null
+      queryClient.setQueryData(keys.social.notifications(), (data) => data && {
+        ...data,
+        pages: data.pages.map((page) => ({ ...page, items: page.items.map((n) => (!only || only.has(n.id) ? { ...n, read: true } : n)) })),
+      })
+      queryClient.setQueryData(keys.social.unread(), (count) => (only ? Math.max(0, (count ?? 0) - only.size) : 0))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.social.unread() }),
+  })
+}
+
+export const useFollowRequests = ({ enabled = true } = {}) =>
+  useInfiniteQuery({ ...cursorList(keys.social.requests(), socialApi.followRequests), enabled })
+
+/** Accepts (accept: true) or declines a follow request: mutate({ userId, accept }). */
+export const useAnswerRequest = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, accept }) => (accept ? socialApi.acceptRequest(userId) : socialApi.declineRequest(userId)),
+    onSuccess: (_result, { userId }) => {
+      queryClient.setQueryData(keys.social.requests(), (data) => data && {
+        ...data, pages: data.pages.map((page) => ({ ...page, items: page.items.filter((card) => card.id !== userId) })),
+      })
+      queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+    },
+  })
+}
+
+export const useBlocks = () => useInfiniteQuery(cursorList(keys.social.blocks(), socialApi.blocks))
+
+/** Blocks or unblocks: mutate({ userId, block: true | false }). Blocking also ends follows both ways. */
+export const useBlock = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, block }) => (block ? socialApi.block(userId) : socialApi.unblock(userId)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.social.all }),
+  })
+}

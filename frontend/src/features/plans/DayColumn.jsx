@@ -16,7 +16,7 @@ const CalorieLine = ({ icon: Icon, label, done, planned, tone }) => (
 )
 
 /** One day of the board: totals at the top, its items, and a drop zone for items dragged from other days. */
-export const DayColumn = ({ day, onAdd, onNote, itemHandlers, className }) => {
+export const DayColumn = ({ day, onAdd, onNote, itemHandlers, readOnly = false, className }) => {
   const { setNodeRef, isOver, active } = useDroppable({ id: day.id })
   const today = day.date === todayIso()
   const past = day.date < todayIso()
@@ -40,34 +40,43 @@ export const DayColumn = ({ day, onAdd, onNote, itemHandlers, className }) => {
           </div>
           <div className='flex items-center gap-1'>
             {today && <StatusBadge tone='accent'>Hôm nay</StatusBadge>}
-            <Button variant='ghost' size='icon' onClick={onNote}
+            {!readOnly && <Button variant='ghost' size='icon' onClick={onNote}
               aria-label={day.note ? 'Xem ghi chú và calo thêm' : 'Thêm ghi chú và calo ngoài kế hoạch'}
               className={cn('size-7 rounded-lg', day.note || day.extraCaloIn || day.extraCaloOut ? 'text-accent-strong' : 'text-muted')}>
               <NotebookPen className='size-4' aria-hidden />
-            </Button>
+            </Button>}
           </div>
         </div>
-        <CalorieLine icon={Utensils} label='Nạp' done={day.caloIn} planned={day.plannedCaloIn} tone='text-accent-strong' />
-        <CalorieLine icon={Flame} label='Đốt' done={day.caloOut} planned={day.plannedCaloOut} tone='text-warning' />
+        {readOnly ? (
+          <p className='flex justify-between text-xs text-muted'>
+            <span className='inline-flex items-center gap-1'><Utensils className='size-3.5 text-accent-strong' aria-hidden />{day.plannedCaloIn.toLocaleString('vi-VN')} kcal</span>
+            <span className='inline-flex items-center gap-1'><Flame className='size-3.5 text-warning' aria-hidden />{day.plannedCaloOut.toLocaleString('vi-VN')} kcal</span>
+          </p>
+        ) : (
+          <>
+            <CalorieLine icon={Utensils} label='Nạp' done={day.caloIn} planned={day.plannedCaloIn} tone='text-accent-strong' />
+            <CalorieLine icon={Flame} label='Đốt' done={day.caloOut} planned={day.plannedCaloOut} tone='text-warning' />
+          </>
+        )}
         {day.note && <p className='line-clamp-2 rounded-lg bg-surface px-2 py-1 text-xs text-muted'>{day.note}</p>}
       </header>
 
       <ul ref={setNodeRef} className='flex min-h-24 flex-1 list-none flex-col gap-2 p-2 pl-2'>
         {day.items.map((item) => (
-          <PlanItemCard key={item.id} item={item} day={day} {...itemHandlers(day, item)} />
+          <PlanItemCard key={item.id} item={item} day={day} readOnly={readOnly} {...itemHandlers(day, item)} />
         ))}
         {day.items.length === 0 && (
           <li className='grid flex-1 place-items-center rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted'>
-            {isOver && fromElsewhere ? 'Thả vào đây' : 'Chưa có gì. Thêm bữa ăn, bài tập hoặc kéo thẻ vào đây.'}
+            {readOnly ? 'Ngày nghỉ' : isOver && fromElsewhere ? 'Thả vào đây' : 'Chưa có gì. Thêm bữa ăn, bài tập hoặc kéo thẻ vào đây.'}
           </li>
         )}
       </ul>
 
-      <div className='p-2 pt-0'>
+      {!readOnly && <div className='p-2 pt-0'>
         <Button variant='ghost' size='sm' onClick={onAdd} className='w-full justify-center text-muted hover:text-ink'>
           <Plus className='size-4' aria-hidden />Thêm
         </Button>
-      </div>
+      </div>}
     </section>
   )
 }

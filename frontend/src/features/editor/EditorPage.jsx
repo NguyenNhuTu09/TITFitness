@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Lock } from 'lucide-react'
 
 import { errorMessage } from '../../api/client'
-import { useCatalogItem, useSaveCatalogItem } from '../../api/queries'
+import { useCatalogItem, usePrivacy, useSaveCatalogItem } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
 import { Aside } from '../../layout/Aside'
-import { Button, EmptyState, ErrorState, Skeleton, Stepper, useToast } from '../../ui'
+import { Button, EmptyState, ErrorState, Skeleton, Stepper, VisibilityPicker, useToast } from '../../ui'
 import { catalogConfig } from '../library/catalogConfig'
 import { editorConfig } from './editorConfig'
 import { ExerciseFields } from './ExerciseFields'
@@ -38,8 +38,12 @@ const EditorForm = ({ kind, item }) => {
   const [step, setStep] = useState(0)
   const [uploads, setUploads] = useState(0)
   const [dirty, setDirty] = useState(false)
+  const privacy = usePrivacy()
+  // Who sees it: the item's own setting, or for a new one the default from Quyền riêng tư (until changed here).
+  const [picked, setPicked] = useState(item?.visibility ?? null)
+  const visibility = picked ?? privacy.data?.defaultVisibility[kind] ?? null
   const last = step === config.steps.length - 1
-  const body = config.toBody(form)
+  const body = { ...config.toBody(form), ...(visibility ? { visibility } : {}) }
   const backTo = item ? `${catalog.path}?selected=${item.id}` : catalog.path
 
   useLeaveWarning(dirty && !save.isSuccess)
@@ -83,6 +87,14 @@ const EditorForm = ({ kind, item }) => {
             label={config.stepLabel} placeholder={config.stepPlaceholder} />
         ) : (
           <Fields step={step} form={form} set={set} config={config} onBusy={onBusy} />
+        )}
+
+        {last && (
+          <VisibilityPicker label={`Ai được xem ${catalog.noun} này`} value={visibility}
+            onChange={(value) => { setPicked(value); setDirty(true) }} />
+        )}
+        {last && visibility === 'FOLLOWERS' && (
+          <p className='-mt-4 text-sm text-muted'>Chỉ người theo dõi bạn thấy, trên trang cá nhân của bạn; không hiện trong thư viện.</p>
         )}
 
         {save.isError && (

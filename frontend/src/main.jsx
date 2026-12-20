@@ -8,8 +8,14 @@ import { queryClient } from './api/queryClient'
 import { AuthContextProvider } from './Context/AuthContext'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { ToastProvider } from './ui'
+import { mockPhases } from './mocks/phases'
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+// VITE_MOCK_SOCIAL=1,2 answers the social endpoints of those phases in the browser (MSW) until the backend has them.
+const mocks = import.meta.env.VITE_MOCK_SOCIAL && mockPhases.length > 0
+  ? import('./mocks/browser').then(({ startMocks }) => startMocks(mockPhases)).catch((error) => console.error('[mock]', error))
+  : Promise.resolve()
+
+mocks.then(() => ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
@@ -21,4 +27,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       </QueryClientProvider>
     </ThemeProvider>
   </React.StrictMode>,
-)
+))

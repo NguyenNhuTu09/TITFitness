@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Flame, Utensils } from 'lucide-react'
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Copy, Eye, Flame, Utensils } from 'lucide-react'
 
 import { errorMessage } from '../../api/client'
 import { usePlan, usePlanDays, useRemovePlanItem, useUpdatePlanItem } from '../../api/queries'
-import { Button, ErrorState, Progress, Skeleton, StatusBadge, useToast } from '../../ui'
+import { Avatar, Button, ErrorState, Progress, Skeleton, StatusBadge, useToast } from '../../ui'
+import { VisibilityTag } from '../social/SharedPlanCard'
+import { DuplicateModal } from './DuplicateModal'
 import { DayColumn } from './DayColumn'
 import { DayDetailsModal } from './DayDetailsModal'
 import { ItemEditModal } from './ItemEditModal'
@@ -37,9 +39,19 @@ const initialWeek = (weeks, requested) => {
   return index === -1 ? 0 : index
 }
 
-const Totals = ({ days }) => {
+const Totals = ({ days, readOnly }) => {
   const sum = (field) => days.reduce((total, day) => total + day[field], 0)
   const format = (value) => value.toLocaleString('vi-VN')
+  if (readOnly) {
+    return (
+      <div className='flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted'>
+        <span className='inline-flex items-center gap-1.5'><Utensils className='size-4 text-accent-strong' aria-hidden />Nạp tuần này
+          <span className='font-semibold tabular-nums text-ink'>{format(sum('plannedCaloIn'))}</span> kcal</span>
+        <span className='inline-flex items-center gap-1.5'><Flame className='size-4 text-warning' aria-hidden />Đốt
+          <span className='font-semibold tabular-nums text-ink'>{format(sum('plannedCaloOut'))}</span> kcal</span>
+      </div>
+    )
+  }
   return (
     <div className='flex flex-wrap gap-x-5 gap-y-1 text-sm'>
       <span className='inline-flex items-center gap-1.5 text-muted'>
@@ -73,6 +85,10 @@ const PlanBoardPage = () => {
   const [noteFor, setNoteFor] = useState(null)
   const [editing, setEditing] = useState(null)
   const [dragged, setDragged] = useState(null)
+  const [using, setUsing] = useState(false)
+  // Someone else's plan (phase 2): read only, with "Dùng kế hoạch này" to copy it.
+  const readOnly = plan.data?.mine === false
+  const ownerName = plan.data?.owner && (plan.data.owner.lastFirstName ?? plan.data.owner.userName)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -124,22 +140,45 @@ const PlanBoardPage = () => {
   return (
     <div className='flex min-w-0 flex-col gap-5 p-4 sm:p-6 lg:p-8'>
       <div className='flex flex-col gap-4'>
-        <Link to='/app/plans' className='inline-flex items-center gap-1 self-start text-sm text-muted no-underline hover:text-ink'>
-          <ArrowLeft className='size-4' aria-hidden />Kế hoạch
-        </Link>
+        {readOnly ? (
+          <Link to={`/app/users/${plan.data.owner.id}?tab=plans`} className='inline-flex items-center gap-1 self-start text-sm text-muted no-underline hover:text-ink'>
+            <ArrowLeft className='size-4' aria-hidden />Kế hoạch của {ownerName}
+          </Link>
+        ) : (
+          <Link to='/app/plans' className='inline-flex items-center gap-1 self-start text-sm text-muted no-underline hover:text-ink'>
+            <ArrowLeft className='size-4' aria-hidden />Kế hoạch
+          </Link>
+        )}
         {plan.isPending ? <Skeleton className='h-16 max-w-lg' /> : (
           <div className='flex flex-wrap items-start justify-between gap-4'>
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
                 <h1 className='text-2xl font-semibold tracking-tight text-ink sm:text-3xl'>{plan.data.planName}</h1>
-                <StatusBadge tone={badge.tone} icon={badge.icon}>{badge.label}</StatusBadge>
+                {readOnly
+                  ? <StatusBadge icon={Eye}>Chỉ xem</StatusBadge>
+                  : <StatusBadge tone={badge.tone} icon={badge.icon}>{badge.label}</StatusBadge>}
+                {!readOnly && plan.data.visibility && <VisibilityTag visibility={plan.data.visibility} />}
               </div>
+              {readOnly && (
+                <Link to={`/app/users/${plan.data.owner.id}`} className='mt-2 inline-flex items-center gap-2 text-sm text-muted no-underline hover:text-ink'>
+                  <Avatar src={plan.data.owner.avatar} name={ownerName} size='sm' />
+                  <span>Của <span className='font-medium text-ink'>{ownerName}</span> · {plan.data.copyCount} lượt dùng</span>
+                </Link>
+              )}
+              {!readOnly && plan.data.copiedFrom && (
+                <p className='mt-1 text-sm text-muted'>
+                  Dựa trên <Link to={`/app/plans/${plan.data.copiedFrom.planId}`}>kế hoạch của {plan.data.copiedFrom.owner.lastFirstName ?? plan.data.copiedFrom.owner.userName}</Link>
+                </p>
+              )}
               <p className='mt-1 flex items-center gap-1.5 text-sm text-muted'>
                 <CalendarDays className='size-4' aria-hidden />
                 {dateRange(plan.data.dayStart, plan.data.dayEnd)} · {daysBetween(plan.data.dayStart, plan.data.dayEnd)} ngày
               </p>
               {plan.data.descPlan && <p className='mt-2 max-w-2xl text-sm text-muted'>{plan.data.descPlan}</p>}
             </div>
+            {readOnly ? (
+              <Button size='lg' onClick={() => setUsing(true)}><Copy className='size-4' aria-hidden />Dùng kế hoạch này</Button>
+            ) : (
             <div className='flex items-center gap-3'>
               <div className='w-44'>
                 <div className='mb-1 flex justify-between text-xs text-muted'>
@@ -151,13 +190,14 @@ const PlanBoardPage = () => {
               <PlanActions plan={plan.data} onDeleted={() => navigate('/app/plans', { replace: true })}
                 onDuplicated={(copy) => navigate(`/app/plans/${copy.id}`)} />
             </div>
+            )}
           </div>
         )}
       </div>
 
       {weeks.length > 0 && (
         <div className='flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-2 pl-4'>
-          <Totals days={week} />
+          <Totals days={week} readOnly={readOnly} />
           <nav aria-label='Chọn tuần' className='flex items-center gap-1'>
             {weekIndex !== todayWeek && (
               <Button variant='ghost' size='sm' onClick={() => showWeek(todayWeek)}>
@@ -186,7 +226,7 @@ const PlanBoardPage = () => {
           onDragEnd={onDragEnd}>
           <div className='-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:scroll-px-6 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 2xl:grid 2xl:grid-cols-7 2xl:overflow-visible'>
             {week.map((day) => (
-              <DayColumn key={day.id} day={day} itemHandlers={itemHandlers}
+              <DayColumn key={day.id} day={day} itemHandlers={itemHandlers} readOnly={readOnly}
                 onAdd={() => setAddingTo(day)} onNote={() => setNoteFor(day)} />
             ))}
           </div>
@@ -196,6 +236,10 @@ const PlanBoardPage = () => {
         </DndContext>
       )}
 
+      {readOnly && (
+        <DuplicateModal plan={plan.data} open={using} onClose={() => setUsing(false)} borrowed
+          onDuplicated={(copy) => { toast(`Đã thêm "${copy.planName}" vào kế hoạch của bạn`); navigate(`/app/plans/${copy.id}`) }} />
+      )}
       <QuickAddModal planId={planId} day={addingTo} onClose={() => setAddingTo(null)} />
       <DayDetailsModal planId={planId} day={noteFor} onClose={() => setNoteFor(null)} />
       <ItemEditModal planId={planId} target={editing} days={allDays} onClose={() => setEditing(null)} />

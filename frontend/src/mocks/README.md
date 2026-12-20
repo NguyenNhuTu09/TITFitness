@@ -1,0 +1,17 @@
+# Social API mocks (MSW)
+
+The follow / feed / notification screens are built against `docs/api/social-v1.yaml` before the backend has every
+endpoint. These mocks answer those endpoints in the browser with in-memory data (`db.js`), so a whole flow works.
+
+```bash
+VITE_MOCK_SOCIAL=1,2,3,4 npm run dev   # mock the phases whose backend has not landed yet ("all" = every phase)
+npm run dev                            # no mocks: everything goes to the real backend
+```
+
+- Only the social endpoints of the listed phases are mocked; login, foods and plans still use the real backend.
+- Mock people have ids `mock-user-1` … `mock-user-12`; real accounts join the data the first time they are seen.
+- Every response waits 200–600 ms; add `?__fail=1` to a request to see the error state.
+- `contract.test.js` checks the mock answers against the schemas in the yaml, so the mocks cannot drift.
+- Tests use the same handlers through `src/test/mockServer.js` (`useMockServer()`).
+- When a backend phase merges, drop that phase from `VITE_MOCK_SOCIAL`; the handlers stay for tests.
+- Every phase, WebSocket included, is live on the real backend (PR 25, 27-30), so day-to-day work needs no flag. The mocks stay for unit tests and for trying the screens without a backend (`VITE_MOCK_SOCIAL=all`).

@@ -7,6 +7,7 @@ import { daysBetween, planPhase, todayIso } from '../../lib/dates'
 import { formatNumber, formatSigned } from '../../lib/format'
 import { GOAL_LABEL } from '../onboarding/bodyOptions'
 import { Button, Card, Input, Progress, Skeleton, useToast } from '../../ui'
+import { SuggestionsCard } from '../social/SuggestionsCard'
 
 
 /** The plan running today (or the next one), with its progress. */
@@ -104,5 +105,6 @@ export const DashboardAside = ({ today, range }) => (
   <div className='flex flex-col gap-4 pt-4 xl:pt-0'>
     <CurrentPlan />
     <Weight today={today} range={range} />
+    <SuggestionsCard size={3} />
   </div>
 )

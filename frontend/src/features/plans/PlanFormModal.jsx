@@ -1,14 +1,24 @@
 import { useState } from 'react'
 import { errorMessage } from '../../api/client'
-import { useCreatePlan, useUpdatePlan } from '../../api/queries'
-import { Button, Chip, Field, Input, Modal, Textarea } from '../../ui'
+import { useCreatePlan, usePrivacy, useUpdatePlan } from '../../api/queries'
+import { Button, Chip, Field, Input, Modal, Textarea, VisibilityPicker } from '../../ui'
 import { addDays, daysBetween, todayIso } from '../../lib/dates'
 import { DURATIONS } from './planLabels'
 
 const MAX_DAYS = 366
 
+const VISIBILITY_HINT = {
+  PUBLIC: 'Ai cũng xem và dùng lại được kế hoạch này (chỉ phần món ăn, bài tập; tiến độ và ghi chú của bạn vẫn ẩn).',
+  FOLLOWERS: 'Người theo dõi bạn xem được trên trang cá nhân của bạn.',
+  PRIVATE: 'Chỉ mình bạn thấy.',
+}
+
 const CreateForm = ({ onClose, onCreated }) => {
   const create = useCreatePlan()
+  const update = useUpdatePlan()
+  const privacy = usePrivacy()
+  const [picked, setPicked] = useState(null)
+  const visibility = picked ?? privacy.data?.defaultVisibility.plan ?? 'PRIVATE'
   const [form, setForm] = useState(() => ({ planName: '', dayStart: todayIso(), dayEnd: addDays(todayIso(), 6), descPlan: '' }))
   const set = (changes) => setForm((current) => ({ ...current, ...changes }))
   const length = form.dayStart && form.dayEnd ? daysBetween(form.dayStart, form.dayEnd) : 0
@@ -18,7 +28,17 @@ const CreateForm = ({ onClose, onCreated }) => {
   const submit = (event) => {
     event.preventDefault()
     if (rangeError) return
-    create.mutate({ ...form, planName: form.planName.trim() }, { onSuccess: onCreated })
+    // POST /plans takes no visibility (the new plan gets the default), so a different choice is saved right after.
+    const fallback = privacy.data?.defaultVisibility.plan ?? 'PRIVATE'
+    create.mutate({ ...form, planName: form.planName.trim() }, {
+      onSuccess: (created) => {
+        if (visibility === fallback) return onCreated?.(created)
+        update.mutate({ planId: created.id, changes: { visibility } }, {
+          onSuccess: (saved) => onCreated?.(saved),
+          onError: () => onCreated?.(created),
+        })
+      },
+    })
   }
 
   return (
@@ -50,10 +70,14 @@ const CreateForm = ({ onClose, onCreated }) => {
         {(props) => <Textarea {...props} maxLength={2000} placeholder='Ví dụ: giảm 2 kg, tập 4 buổi mỗi tuần'
           value={form.descPlan} onChange={(e) => set({ descPlan: e.target.value })} />}
       </Field>
+      <div>
+        <VisibilityPicker value={visibility} onChange={setPicked} />
+        <p className='mt-1.5 text-sm text-muted'>{VISIBILITY_HINT[visibility]}</p>
+      </div>
       {create.isError && <p role='alert' className='text-sm text-danger'>{errorMessage(create.error)}</p>}
       <div className='flex justify-end gap-2'>
         <Button variant='secondary' onClick={onClose}>Huỷ</Button>
-        <Button type='submit' loading={create.isPending} disabled={Boolean(rangeError)}>Tạo kế hoạch</Button>
+        <Button type='submit' loading={create.isPending || update.isPending} disabled={Boolean(rangeError)}>Tạo kế hoạch</Button>
       </div>
     </form>
   )
@@ -63,10 +87,11 @@ const EditForm = ({ plan, onClose }) => {
   const update = useUpdatePlan()
   const [planName, setPlanName] = useState(plan.planName)
   const [descPlan, setDescPlan] = useState(plan.descPlan ?? '')
+  const [visibility, setVisibility] = useState(plan.visibility ?? 'PRIVATE')
 
   const submit = (event) => {
     event.preventDefault()
-    update.mutate({ planId: plan.id, changes: { planName: planName.trim(), descPlan } }, { onSuccess: onClose })
+    update.mutate({ planId: plan.id, changes: { planName: planName.trim(), descPlan, visibility } }, { onSuccess: onClose })
   }
 
   return (
@@ -77,6 +102,10 @@ const EditForm = ({ plan, onClose }) => {
       <Field label='Mục tiêu'>
         {(props) => <Textarea {...props} maxLength={2000} value={descPlan} onChange={(e) => setDescPlan(e.target.value)} />}
       </Field>
+      <div>
+        <VisibilityPicker value={visibility} onChange={setVisibility} />
+        <p className='mt-1.5 text-sm text-muted'>{VISIBILITY_HINT[visibility]}</p>
+      </div>
       {update.isError && <p role='alert' className='text-sm text-danger'>{errorMessage(update.error)}</p>}
       <div className='flex justify-end gap-2'>
         <Button variant='secondary' onClick={onClose}>Huỷ</Button>

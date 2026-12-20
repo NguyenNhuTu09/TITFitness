@@ -10,7 +10,7 @@ const amount = (item) => item.kind === 'MEAL'
   : [`${item.minutes ?? 0} phút`, item.sets && item.reps ? `${item.sets}×${item.reps}` : null].filter(Boolean).join(' · ')
 
 /** The card's face; also drawn under the pointer while dragging (`overlay`). */
-export const ItemFace = ({ item, handle, actions, onToggle, overlay = false, dragging = false }) => {
+export const ItemFace = ({ item, handle, actions, onToggle, overlay = false, dragging = false, readOnly = false }) => {
   const meal = item.kind === 'MEAL'
   const KindIcon = meal ? UtensilsCrossed : Dumbbell
   return (
@@ -21,6 +21,11 @@ export const ItemFace = ({ item, handle, actions, onToggle, overlay = false, dra
       dragging && 'opacity-40',
       overlay && 'rotate-1 cursor-grabbing shadow-card ring-2 ring-accent',
     )}>
+      {readOnly ? (
+        <span aria-hidden className='mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-surface-2'>
+          <KindIcon className={cn('size-3.5', meal ? 'text-accent-strong' : 'text-warning')} />
+        </span>
+      ) : (
       <button type='button' onClick={onToggle} disabled={!onToggle}
         aria-pressed={item.done} aria-label={item.done ? `Bỏ tick ${item.name}` : `Đánh dấu đã xong ${item.name}`}
         className={cn(
@@ -29,6 +34,7 @@ export const ItemFace = ({ item, handle, actions, onToggle, overlay = false, dra
         )}>
         <Check className='size-3.5' strokeWidth={3} aria-hidden />
       </button>
+      )}
       <div className='min-w-0 flex-1'>
         <p className={cn('text-sm leading-snug font-medium text-ink', (item.skipped || item.done) && 'text-muted', item.skipped && 'line-through')}>
           {item.name}
@@ -53,11 +59,13 @@ export const ItemFace = ({ item, handle, actions, onToggle, overlay = false, dra
 }
 
 /** An item on the board: tick, menu (edit, skip, delete) and a handle to drag it to another day. */
-export const PlanItemCard = ({ item, day, onToggle, onSkip, onEdit, onRemove }) => {
+export const PlanItemCard = ({ item, day, onToggle, onSkip, onEdit, onRemove, readOnly = false }) => {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: item.id,
     data: { item, dayId: day.id },
+    disabled: readOnly,
   })
+  if (readOnly) return <li><ItemFace item={item} readOnly /></li>
 
   const actions = (
     <Menu align='end' label={`Thao tác với ${item.name}`}
