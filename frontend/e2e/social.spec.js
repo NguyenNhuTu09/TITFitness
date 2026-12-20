@@ -1,39 +1,82 @@
 import { expect, test, unique } from './fixtures'
 
-/** Someone other than the demo user who posted a food, read from the library's own API response. */
-const findOtherAuthor = async (page) => {
-  const response = page.waitForResponse((r) => /\/api\/v1\/foods\?/.test(r.url()) && r.request().method() === 'GET' && r.ok())
-  await page.goto('/app/menu')
-  const { items } = await (await response).json()
-  const author = items.map((food) => food.author).find((a) => a && a.userName !== 'minhanh')
-  expect(author, 'a food posted by another demo user').toBeTruthy()
-  return author
+const BAO = { email: 'quocbao@titfitness.example', password: 'Demo@12345', name: 'Trần Quốc Bảo' }
+
+/** Signs in as Trần Quốc Bảo in a separate browser session; returns that page and his user id. */
+const signInAsBao = async (browser) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })
+  const page = await context.newPage()
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(BAO.email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(BAO.password)
+  await page.getByRole('button', { name: 'Đăng nhập' }).click()
+  await expect(page).toHaveURL(/\/app\//)
+  const id = await page.evaluate(() =>
+    JSON.parse(atob(localStorage.getItem('titfitness.accessToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub)
+  return { page, id, close: () => context.close() }
 }
 
-test('follow someone from their profile, the count changes and stays after a reload, then unfollow', async ({ page }) => {
-  const author = await findOtherAuthor(page)
-  const name = author.lastFirstName ?? author.userName
-  await page.goto(`/app/users/${author.id}`)
-  await expect(page.getByRole('heading', { name })).toBeVisible()
+const followButton = (page, name) => page.getByRole('button', { name: new RegExp(`^Theo dõi( lại)? ${name}$`) })
+const followingButton = (page, name) => page.getByRole('button', { name: new RegExp(`^Đang theo dõi ${name}`) })
+const followerCount = async (page) =>
+  Number((await page.getByRole('button', { name: /người theo dõi/ }).textContent()).match(/\d+/)[0])
 
-  const followers = page.getByRole('button', { name: /người theo dõi/ })
-  await expect(followers).toHaveText(/\d/)
-  const before = Number((await followers.textContent()).match(/\d+/)[0])
+/** On a profile: follows the person if the demo user doesn't yet (the demo data may already have it). */
+const ensureFollowing = async (page, name) => {
+  await expect(followButton(page, name).or(followingButton(page, name))).toBeVisible()
+  if (await followButton(page, name).isVisible()) await followButton(page, name).click()
+  await expect(followingButton(page, name)).toBeVisible()
+}
 
-  await page.getByRole('button', { name: new RegExp(`^Theo dõi( lại)? ${name}$`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^Đang theo dõi ${name}`) })).toBeVisible()
-  await expect(followers).toHaveText(new RegExp(`^${before + 1}\\s*người theo dõi`))
+test('follow → a shared plan shows in the feed → open it read only → "Dùng kế hoạch này" copies it', async ({ page, browser }) => {
+  // Bảo shares a new public plan.
+  const planName = unique('Kế hoạch chia sẻ')
+  const bao = await signInAsBao(browser)
+  await bao.page.goto('/app/plans?new=1')
+  const form = bao.page.getByRole('dialog')
+  await form.getByLabel('Tên kế hoạch').fill(planName)
+  await form.getByRole('button', { name: '1 tuần' }).click()
+  await form.getByText('Công khai', { exact: true }).click()
+  await form.getByRole('button', { name: 'Tạo kế hoạch' }).click()
+  await expect(bao.page.getByRole('heading', { name: planName })).toBeVisible()
+  await bao.close()
 
+  // The demo user follows Bảo; the plan is on his profile and at the top of the feed.
+  await page.goto(`/app/users/${bao.id}?tab=plans`)
+  await ensureFollowing(page, BAO.name)
+  await expect(page.getByRole('link', { name: planName })).toBeVisible()
+
+  await page.goto('/app/feed')
+  await page.getByRole('link', { name: planName }).first().click()
+  await expect(page.getByRole('heading', { name: planName })).toBeVisible()
+  await expect(page.getByText('Chỉ xem')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Đánh dấu đã xong/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Dùng kế hoạch này' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Thêm vào kế hoạch của tôi' }).click()
+  // Now the demo user's own plan, linked to the original.
+  await expect(page.getByText(/Dựa trên/)).toBeVisible()
+  await expect(page.getByText('Chỉ xem')).toHaveCount(0)
+})
+
+test('unfollow and follow again: the count changes at once and is saved', async ({ page, browser }) => {
+  const bao = await signInAsBao(browser)
+  await bao.close()
+  await page.goto(`/app/users/${bao.id}`)
+  await ensureFollowing(page, BAO.name)
+  const following = await followerCount(page)
+
+  await followingButton(page, BAO.name).click()
+  await expect(followButton(page, BAO.name)).toBeVisible()
+  await expect(page.getByRole('button', { name: /người theo dõi/ })).toHaveText(new RegExp(`^${following - 1}\\s*người theo dõi`))
   await page.reload()
-  await expect(page.getByRole('button', { name: new RegExp(`^Đang theo dõi ${name}`) })).toBeVisible()
+  await expect(followButton(page, BAO.name)).toBeVisible()
 
-  // Their followers list now has the demo user.
-  await followers.click()
+  await followButton(page, BAO.name).click()
+  await expect(page.getByRole('button', { name: /người theo dõi/ })).toHaveText(new RegExp(`^${following}\\s*người theo dõi`))
+  // His followers list has the demo user.
+  await page.getByRole('button', { name: /người theo dõi/ }).click()
   await expect(page.getByRole('dialog').getByText('Nguyễn Minh Anh')).toBeVisible()
-  await page.keyboard.press('Escape')
-
-  await page.getByRole('button', { name: new RegExp(`^Đang theo dõi ${name}`) }).click()
-  await expect(followers).toHaveText(new RegExp(`^${before}\\s*người theo dõi`))
 })
 
 test('privacy settings are saved on the server', async ({ page }) => {
@@ -52,39 +95,4 @@ test('privacy settings are saved on the server', async ({ page }) => {
   await after.click()
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(page.getByText('Đã lưu cài đặt quyền riêng tư')).toBeVisible()
-})
-
-test('another user shares a plan publicly; it shows on their profile, read only, and "Dùng kế hoạch này" copies it', async ({ page, browser }) => {
-  // Trần Quốc Bảo creates a public plan in a separate browser session.
-  const planName = unique('Kế hoạch chia sẻ')
-  const other = await browser.newContext({ storageState: { cookies: [], origins: [] }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })
-  const bao = await other.newPage()
-  await bao.goto('/login')
-  await bao.getByLabel('Email').fill('quocbao@titfitness.example')
-  await bao.getByLabel('Mật khẩu', { exact: true }).fill('Demo@12345')
-  await bao.getByRole('button', { name: 'Đăng nhập' }).click()
-  await expect(bao).toHaveURL(/\/app\//)
-  const baoId = await bao.evaluate(() => JSON.parse(atob(localStorage.getItem('titfitness.accessToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub)
-  await bao.goto('/app/plans?new=1')
-  const form = bao.getByRole('dialog')
-  await form.getByLabel('Tên kế hoạch').fill(planName)
-  await form.getByRole('button', { name: '1 tuần' }).click()
-  await form.getByText('Công khai', { exact: true }).click()
-  await form.getByRole('button', { name: 'Tạo kế hoạch' }).click()
-  await expect(bao.getByRole('heading', { name: planName })).toBeVisible()
-  await other.close()
-
-  // The demo user finds it on Bảo's profile and opens it read only.
-  await page.goto(`/app/users/${baoId}?tab=plans`)
-  await page.getByRole('link', { name: planName }).click()
-  await expect(page.getByRole('heading', { name: planName })).toBeVisible()
-  await expect(page.getByText('Chỉ xem')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Đánh dấu đã xong/ })).toHaveCount(0)
-
-  await page.getByRole('button', { name: 'Dùng kế hoạch này' }).click()
-  const copy = page.getByRole('dialog')
-  await copy.getByRole('button', { name: 'Thêm vào kế hoạch của tôi' }).click()
-  // Now a plan of the demo user's own, linked to the original.
-  await expect(page.getByText(/Dựa trên/)).toBeVisible()
-  await expect(page.getByText('Chỉ xem')).toHaveCount(0)
 })
