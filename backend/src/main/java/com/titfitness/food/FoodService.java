@@ -99,7 +99,7 @@ public class FoodService {
           // FOLLOWERS items only appear when listing one author's items (profile), never in the library.
           base.add(filter.authorId() != null
                     ? visibilityPolicy.ofAuthor(viewerId, "userID", filter.authorId(), Visibility.PUBLIC)
-                    : VisibilityPolicy.library(viewerId, "userID", Visibility.PUBLIC));
+                    : visibilityPolicy.library(viewerId, "userID", Visibility.PUBLIC));
           Map<String, Criteria> dimensions = new LinkedHashMap<>();
           dimensions.put("type", filter.type() == null ? null : Criteria.where("typeFood").is(filter.type()));
           dimensions.put("country", filter.country() == null ? null : Criteria.where("country").is(filter.country()));

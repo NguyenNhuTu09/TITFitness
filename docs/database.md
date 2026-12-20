@@ -1,7 +1,7 @@
 # Database
 
 MongoDB holds `users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens` and, for the
-social features, `follows` and `activities`.
+social features, `follows`, `activities`, `notifications` and `blocks`.
 
 ## Social data
 
@@ -11,6 +11,8 @@ social features, `follows` and `activities`.
 | `foods`, `exercises` (added) | `visibility` (`PUBLIC` / `FOLLOWERS` / `PRIVATE`; missing = `PUBLIC`) | `{userID, visibility, createdAt: -1}` |
 | `plans` (added) | `visibility` (missing = `PRIVATE`), `copyCount`, `copiedFrom` (`planId`, `ownerId`) | `{userId, visibility, createdAt: -1}`; `{visibility, copyCount: -1}` |
 | `activities` | `actorId`, `type` (`FOOD` / `EXERCISE` / `PLAN`), `refId`, `visibility`, `createdAt` | `{actorId, createdAt: -1, _id: -1}`; unique `{type, refId}` |
+| `notifications` | `recipientId`, `type`, `actorId`, `target` (`type`, `id`, `title`, `image`), `read`, `createdAt` | `{recipientId, createdAt: -1, _id: -1}`; `{recipientId, read}`; TTL 90 days on `createdAt` |
+| `blocks` | `blockerId`, `blockedId`, `createdAt` | unique `{blockerId, blockedId}`; `{blockedId}`; `{blockerId, createdAt: -1, _id: -1}` |
 | `users` (added fields) | `bio`, `privacy` (`privateAccount`, `defaultVisibility.{food,exercise,plan}`, `showFollowLists`, `showBody`), `stats` (`followers`, `following`, `likesReceived`) | unchanged |
 
 Follows are a collection of their own, not an array in the user document, because a user can have any number of
@@ -32,6 +34,13 @@ one query per type. Nothing is written per follower when someone posts, which fi
 and makes unfollow instant; past thousands of follows per user, switch to fan-out on write (an inbox entry per
 follower). Content from before the feed existed has no activity: the demo data command rebuilds them
 (`ActivityService.rebuild`).
+
+Notifications are written by a background listener on events (follow, follow request / accepted, like, plan
+copied), so the request that caused them does not wait. The same actor doing the same thing to the same target
+within an hour makes no second notification, nobody is notified about their own actions, and MongoDB deletes
+notifications 90 days after they were made (TTL index). Blocking removes follows in both directions; a user who
+blocked someone is shown to them as not found, and blocked accounts are left out of lists, the library and
+suggestions.
 
 Users created before these fields existed have no `privacy` or `stats`: the backend reads them as the defaults
 (public account, foods and exercises `PUBLIC`, plans `PRIVATE`, follow lists shown, body hidden) and zero counters,
@@ -64,7 +73,7 @@ alone at startup but logged as a warning when they are unique; the demo data com
 ## Demo data (wipe and reseed)
 
 The `seed` profile is a one-off command that **deletes every document** in the app's collections
-(`users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens`, `follows`, `activities`) of the database set in
+(`users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens`, `follows`, `activities`, `notifications`, `blocks`) of the database set in
 `backend/.env`, then loads fresh demo data and exits. Indexes the app declares are kept; leftover indexes from
 the old app that it does not declare (such as a unique `planName_1`) are dropped, since they can reject the
 demo data. It never runs on a normal start,

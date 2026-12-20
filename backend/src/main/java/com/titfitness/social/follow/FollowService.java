@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import org.bson.Document;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -15,9 +16,13 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import com.titfitness.common.exception.ResourceNotFoundException;
 import com.titfitness.common.web.Cursor;
+import com.titfitness.social.block.Blocks;
+import com.titfitness.social.event.SocialEvents;
 import com.titfitness.common.web.CursorPage;
 import com.titfitness.social.dto.FollowResult;
 import com.titfitness.social.dto.FollowState;
@@ -48,6 +53,8 @@ public class FollowService {
      private final UserStatsUpdater stats;
      private final UserCards userCards;
      private final Clock clock;
+     private final Blocks blocks;
+     private final ApplicationEventPublisher events;
 
      /** The viewer's follow of another user, or {@code null}. */
      public Follow find(String followerId, String followeeId) {
@@ -67,13 +74,17 @@ public class FollowService {
           if (viewerId.equals(targetId)) {
                throw new IllegalArgumentException("You can't follow yourself");
           }
-          User target = userService.getById(targetId);
+          User target = visibleUser(viewerId, targetId);
+          if (blocks.blocked(viewerId, targetId)) {
+               throw new IllegalArgumentException("Unblock this user before following them");
+          }
           FollowStatus status = PrivacySettings.of(target).isPrivate() ? FollowStatus.PENDING : FollowStatus.ACTIVE;
           try {
                mongoTemplate.insert(new Follow(viewerId, targetId, status, Instant.now(clock)));
                if (status == FollowStatus.ACTIVE) {
                     countFollow(viewerId, targetId, 1);
                }
+               events.publishEvent(new SocialEvents.Followed(viewerId, targetId, status == FollowStatus.PENDING));
           } catch (DuplicateKeyException alreadyFollowing) {
                // Idempotent: keep the existing follow (or request) as it is.
           }
@@ -82,7 +93,7 @@ public class FollowService {
 
      /** Unfollows, or cancels a pending request. Answers NONE also when there was nothing to undo. */
      public FollowResult unfollow(String viewerId, String targetId) {
-          userService.getById(targetId);
+          visibleUser(viewerId, targetId);
           remove(viewerId, targetId);
           return result(null, targetId);
      }
@@ -90,6 +101,26 @@ public class FollowService {
      /** Removes someone from the caller's followers (or declines their request). */
      public void removeFollower(String userId, String followerId) {
           remove(followerId, userId);
+     }
+
+     /** Accepts a pending request of {@code requesterId}; 404 when there is none. */
+     public void accept(String userId, String requesterId) {
+          Follow accepted = mongoTemplate.findAndModify(
+                    Query.query(Criteria.where("followerId").is(requesterId).and("followeeId").is(userId)
+                              .and("status").is(FollowStatus.PENDING)),
+                    new Update().set("status", FollowStatus.ACTIVE).set("createdAt", Instant.now(clock)),
+                    Follow.class);
+          if (accepted == null) {
+               throw new ResourceNotFoundException("No follow request from " + requesterId);
+          }
+          countFollow(requesterId, userId, 1);
+          events.publishEvent(new SocialEvents.FollowAccepted(requesterId, userId));
+     }
+
+     /** Declines a pending request (nothing happens when there is none). */
+     public void decline(String userId, String requesterId) {
+          mongoTemplate.remove(Query.query(Criteria.where("followerId").is(requesterId).and("followeeId").is(userId)
+                    .and("status").is(FollowStatus.PENDING)), Follow.class);
      }
 
      /** Deletes the follow if it exists; counters move only for an ACTIVE follow that this call deleted. */
@@ -128,8 +159,17 @@ public class FollowService {
           return mongoTemplate.find(query, Follow.class).stream().map(Follow::getFolloweeId).toList();
      }
 
-     private void checkListsVisible(String viewerId, String userId) {
+     /** The user, or 404 when they do not exist or blocked the viewer (without telling which). */
+     public User visibleUser(String viewerId, String userId) {
           User user = userService.getById(userId);
+          if (blocks.blocked(userId, viewerId)) {
+               throw new ResourceNotFoundException("User " + userId + " not found");
+          }
+          return user;
+     }
+
+     private void checkListsVisible(String viewerId, String userId) {
+          User user = visibleUser(viewerId, userId);
           if (!ProfileAccess.of(viewerId, user, find(viewerId, userId)).followLists()) {
                throw new org.springframework.security.access.AccessDeniedException("This user's follow lists are hidden");
           }
@@ -141,7 +181,16 @@ public class FollowService {
           Function<Follow, String> other = otherIsFollower ? Follow::getFollowerId : Follow::getFolloweeId;
           CursorPage.checkSize(size);
           Cursor cursor = Cursor.decode(cursorValue);
-          Criteria criteria = cursor == null ? filter : new Criteria().andOperator(filter, cursor.after("createdAt"));
+          List<Criteria> and = new ArrayList<>(List.of(filter));
+          if (cursor != null) {
+               and.add(cursor.after("createdAt"));
+          }
+          // Blocked accounts (either way) are left out of every list.
+          java.util.Set<String> hidden = blocks.eitherWay(viewerId);
+          if (!hidden.isEmpty()) {
+               and.add(Criteria.where(otherIsFollower ? "followerId" : "followeeId").nin(hidden));
+          }
+          Criteria criteria = new Criteria().andOperator(and);
           List<Follow> follows = q == null || q.isBlank()
                     ? mongoTemplate.find(Query.query(criteria)
                               .with(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id")))
