@@ -1,4 +1,5 @@
 import { contentHandlers } from './content'
+import { feedHandlers } from './feed'
 import { followHandlers } from './follow'
 import { planHandlers } from './plans'
 import { privacyHandlers } from './privacy'
@@ -8,7 +9,7 @@ import { profileHandlers } from './profile'
 export const handlersByPhase = {
   1: [...privacyHandlers, ...followHandlers, ...profileHandlers],
   2: [...planHandlers, ...contentHandlers],
-  3: [],
+  3: feedHandlers,
   4: [],
 }
 

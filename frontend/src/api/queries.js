@@ -46,6 +46,9 @@ export const keys = {
     list: (id, list, q) => ['social', list, id, q ?? ''],
     privacy: () => ['social', 'privacy'],
     plans: (id) => ['social', 'plans', id],
+    feed: (type) => ['social', 'feed', type ?? 'ALL'],
+    explore: (sort) => ['social', 'explore', sort],
+    suggestions: (size) => ['social', 'suggestions', size],
   },
 }
 
@@ -450,12 +453,17 @@ const patchFollowState = (queryClient, userId, followState, followerCount) => {
   const snapshots = queryClient.getQueriesData({ queryKey: keys.social.all })
   queryClient.setQueriesData({ queryKey: keys.social.all }, (data) => {
     if (!data) return data
+    if (Array.isArray(data)) {
+      return data.map((card) => (card?.id === userId && 'followState' in card
+        ? { ...card, followState, followerCount: followerCount ?? card.followerCount }
+        : card))
+    }
     if (data.pages) {
       return {
         ...data,
         pages: data.pages.map((page) => ({
           ...page,
-          items: page.items?.map((card) => (card.id === userId
+          items: page.items?.map((card) => (card.id === userId && 'followState' in card
             ? { ...card, followState, followerCount: followerCount ?? card.followerCount }
             : card)),
         })),
@@ -500,6 +508,8 @@ export const useFollow = () => {
     onSettled: () => {
       // My own "following" count and lists changed; the other profile already has the server's numbers.
       queryClient.invalidateQueries({ queryKey: keys.social.all, refetchType: 'none' })
+      // The feed shows (or stops showing) that person's posts.
+      queryClient.invalidateQueries({ queryKey: ['social', 'feed'] })
     },
   })
 }
@@ -535,3 +545,25 @@ export const useUserPlans = (id, { enabled = true } = {}) =>
     getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
     enabled: Boolean(id) && enabled,
   })
+
+/** The feed, a cursor page at a time; `type` is FOOD, EXERCISE, PLAN or empty for all. */
+export const useFeed = (type) =>
+  useInfiniteQuery({
+    queryKey: keys.social.feed(type),
+    queryFn: ({ pageParam }) => socialApi.feed({ cursor: pageParam ?? undefined, size: 10, type: type || undefined }),
+    initialPageParam: null,
+    getNextPageParam: (last) => (last.hasNext ? last.nextCursor : undefined),
+  })
+
+/** Khám phá: public plans of everyone, POPULAR (most copied) or NEWEST. */
+export const useExplorePlans = (sort) =>
+  useInfiniteQuery({
+    queryKey: keys.social.explore(sort),
+    queryFn: ({ pageParam }) => socialApi.explorePlans({ page: pageParam, size: 12, sort }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+  })
+
+export const useSuggestions = (size = 5) =>
+  useQuery({ queryKey: keys.social.suggestions(size), queryFn: () => socialApi.suggestions(size), staleTime: 5 * 60_000 })

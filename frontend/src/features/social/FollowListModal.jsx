@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Lock, MoreHorizontal, Search, UserMinus, Users } from 'lucide-react'
 import { errorMessage } from '../../api/client'
 import { useFollowList, useRemoveFollower } from '../../api/queries'
 import { useAuth } from '../../Context/useAuth'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { useLoadMoreOnView } from '../../hooks/useLoadMoreOnView'
 import { Avatar, Button, EmptyState, ErrorState, Input, Menu, Modal, Skeleton, StatusBadge, TabPanel, Tabs, useToast } from '../../ui'
 import { FollowButton } from './FollowButton'
 
@@ -14,7 +15,7 @@ const LISTS = [
 ]
 
 /** One person in a follow list: photo, name, bio, "Theo dõi bạn" and the follow button. */
-export const UserRow = ({ card, onOpen, extra, showFollowsYou = true }) => {
+export const UserRow = ({ card, onOpen, extra, showFollowsYou = true, compact = false }) => {
   const { user } = useAuth()
   const name = card.lastFirstName ?? card.userName
   return (
@@ -24,34 +25,18 @@ export const UserRow = ({ card, onOpen, extra, showFollowsYou = true }) => {
         <span className='min-w-0'>
           <span className='flex items-center gap-2'>
             <span className='truncate text-sm font-semibold'>{name}</span>
-            {showFollowsYou && card.followsYou && card.id !== user.id && <StatusBadge className='shrink-0'>Theo dõi bạn</StatusBadge>}
+            {showFollowsYou && !compact && card.followsYou && card.id !== user.id && <StatusBadge className='shrink-0'>Theo dõi bạn</StatusBadge>}
           </span>
-          <span className='block truncate text-xs text-muted'>@{card.userName} · {card.followerCount} người theo dõi</span>
-          {card.bio && <span className='block truncate text-xs text-muted'>{card.bio}</span>}
+          <span className='block truncate text-xs text-muted'>{compact ? `${card.followerCount} người theo dõi` : `@${card.userName} · ${card.followerCount} người theo dõi`}</span>
+          {card.bio && !compact && <span className='block truncate text-xs text-muted'>{card.bio}</span>}
         </span>
       </Link>
       {card.id !== user.id && (
-        <FollowButton size='sm' userId={card.id} name={name} followState={card.followState} followsYou={card.followsYou} />
+        <FollowButton size='sm' iconOnly={compact} userId={card.id} name={name} followState={card.followState} followsYou={card.followsYou} />
       )}
       {extra}
     </li>
   )
-}
-
-/** Loads the next page when the end of the list scrolls into view; the "Xem thêm" button stays as a fallback. */
-const useLoadMoreOnView = (query) => {
-  const ref = useRef(null)
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
-  useEffect(() => {
-    const node = ref.current
-    if (!node || !hasNextPage || typeof IntersectionObserver === 'undefined') return undefined
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && !isFetchingNextPage) fetchNextPage()
-    }, { rootMargin: '120px' })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  return ref
 }
 
 const FollowList = ({ userId, list, own, name, onNavigate }) => {

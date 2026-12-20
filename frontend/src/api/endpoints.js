@@ -125,6 +125,12 @@ export const socialApi = {
   following: (id, params) => data(api.get(`/users/${id}/following`, { params })),
   /** Plans of a user that I may see, newest first (PageResponse; phase 2). */
   userPlans: (id, params) => data(api.get(`/users/${id}/plans`, { params })),
+  /** New foods, exercises and plans of people I follow: cursor page of FeedItem. Params: cursor, size, type. */
+  feed: (params) => data(api.get('/feed', { params })),
+  /** PUBLIC plans of everyone (PageResponse). Params: page, size, sort = POPULAR | NEWEST. */
+  explorePlans: (params) => data(api.get('/explore/plans', { params })),
+  /** People to follow: UserCard[]. */
+  suggestions: (size = 5) => data(api.get('/users/suggestions', { params: { size } })),
   privacy: () => data(api.get('/users/me/privacy')),
   updatePrivacy: (settings) => data(api.put('/users/me/privacy', settings)),
 }

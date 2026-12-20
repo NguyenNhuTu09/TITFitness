@@ -8,7 +8,7 @@ import { Button, useToast } from '../../ui'
  * Follow / unfollow one person. Shows "Theo dõi", "Theo dõi lại" (they follow you), "Đang theo dõi"
  * (hover: "Bỏ theo dõi") or "Đã gửi yêu cầu" for a private account; the change shows at once.
  */
-export const FollowButton = ({ userId, name, followState, followsYou, privateAccount, size = 'md', className }) => {
+export const FollowButton = ({ userId, name, followState, followsYou, privateAccount, size = 'md', iconOnly = false, className }) => {
   const toast = useToast()
   const follow = useFollow()
   const [hover, setHover] = useState(false)
@@ -21,6 +21,18 @@ export const FollowButton = ({ userId, name, followState, followsYou, privateAcc
       },
       onError: (error) => toast(errorMessage(error), { tone: 'danger' }),
     })
+  }
+
+  if (iconOnly) {
+    const Icon = followState === 'NONE' ? UserPlus : followState === 'PENDING' ? Clock : Check
+    const label = followState === 'NONE' ? `${followsYou ? 'Theo dõi lại' : 'Theo dõi'} ${name ?? ''}`
+      : `${followState === 'PENDING' ? 'Đã gửi yêu cầu' : 'Đang theo dõi'} ${name ?? ''}, bấm để ${followState === 'PENDING' ? 'huỷ' : 'bỏ theo dõi'}`
+    return (
+      <Button size='icon-sm' variant={followState === 'NONE' ? 'soft' : 'secondary'} onClick={toggle} className={className}
+        aria-label={label.trim()} title={label.trim()}>
+        <Icon className='size-4' aria-hidden />
+      </Button>
+    )
   }
 
   if (followState === 'NONE') {

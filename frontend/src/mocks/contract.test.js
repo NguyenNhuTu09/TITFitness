@@ -128,3 +128,40 @@ describe('social mocks follow the contract (phase 2)', () => {
     expect(library.items.every((item) => item.visibility === 'PUBLIC')).toBe(true)
   })
 })
+
+describe('social mocks follow the contract (phase 3)', () => {
+  useMockServer()
+
+  it('the feed has posts of people I follow only, newest first, and filters by type', async () => {
+    expect((await socialApi.feed()).items).toEqual([])
+    await socialApi.follow('mock-user-1')
+    await socialApi.follow('mock-user-2')
+    const page = await socialApi.feed({ size: 5 })
+    expectSchema('FeedPage', page)
+    expect(page.items).toHaveLength(5)
+    expect(page.hasNext).toBe(true)
+    expect(page.items.every((item) => ['mock-user-1', 'mock-user-2'].includes(item.author.id))).toBe(true)
+    const times = page.items.map((item) => item.createdAt)
+    expect([...times].sort().reverse()).toEqual(times)
+    const plans = await socialApi.feed({ type: 'PLAN' })
+    expect(plans.items.every((item) => item.type === 'PLAN' && item.plan)).toBe(true)
+    // Following mock-user-2 shows their FOLLOWERS plan too, never a PRIVATE one.
+    expect(plans.items.map((item) => item.plan.visibility).sort()).toEqual(['FOLLOWERS', 'PUBLIC', 'PUBLIC'])
+  })
+
+  it('Khám phá lists public plans, most copied first', async () => {
+    const page = await socialApi.explorePlans({ sort: 'POPULAR' })
+    expectSchema('PlanPage', page)
+    expect(page.items.every((plan) => plan.visibility === 'PUBLIC')).toBe(true)
+    const counts = page.items.map((plan) => plan.copyCount)
+    expect([...counts].sort((a, b) => b - a)).toEqual(counts)
+  })
+
+  it('suggestions are people I do not follow yet', async () => {
+    await socialApi.follow('mock-user-3')
+    const cards = await socialApi.suggestions(20)
+    cards.forEach((card) => expectSchema('UserCard', card))
+    expect(cards.map((card) => card.id)).not.toContain('mock-user-3')
+    expect(cards.map((card) => card.id)).not.toContain('u1')
+  })
+})

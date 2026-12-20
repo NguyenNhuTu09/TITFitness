@@ -27,6 +27,7 @@ const PlanBoardPage = lazy(() => import('./features/plans/PlanBoardPage'))
 const LibraryPage = lazy(() => import('./features/library/LibraryPage'))
 const EditorPage = lazy(() => import('./features/editor/EditorPage'))
 const PrivacyPage = lazy(() => import('./features/settings/PrivacyPage'))
+const FeedPage = lazy(() => import('./features/feed/FeedPage'))
 
 const App = () => (
   <BrowserRouter>
@@ -41,6 +42,7 @@ const App = () => (
           <Route path='app' element={<AppShell />}>
             <Route index element={<Navigate to='home' replace />} />
             <Route path='home' element={<DashboardPage />} />
+            <Route path='feed' element={<FeedPage />} />
             <Route path='discover' element={<Discover />} />
             <Route path='menu' element={<LibraryPage key='food' config={catalogConfig.food} />} />
             <Route path='menu/new' element={<EditorPage key='food-new' kind='food' />} />
