@@ -38,7 +38,10 @@ follower). Content from before the feed existed has no activity: the demo data c
 Notifications are written by a background listener on events (follow, follow request / accepted, like, plan
 copied), so the request that caused them does not wait. The same actor doing the same thing to the same target
 within an hour makes no second notification, nobody is notified about their own actions, and MongoDB deletes
-notifications 90 days after they were made (TTL index). Blocking removes follows in both directions; a user who
+notifications 90 days after they were made (TTL index). Once stored, a notification is also pushed to the
+recipient's open WebSockets (STOMP at `/ws`, queue `/user/queue/notifications`, access token in the CONNECT frame);
+REST stays the source of truth. The broker is in memory, which is enough for one backend instance; with several
+instances, switch `WebSocketConfig` to a STOMP broker relay (e.g. RabbitMQ) so every instance reaches every socket. Blocking removes follows in both directions; a user who
 blocked someone is shown to them as not found, and blocked accounts are left out of lists, the library and
 suggestions.
 
