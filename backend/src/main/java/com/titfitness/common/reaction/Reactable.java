@@ -5,6 +5,9 @@ import java.util.Set;
 /** A catalog item that users can like and save (foods, exercises). The sets hold user ids. */
 public interface Reactable {
 
+     /** The author, whose likesReceived counter follows the likes. */
+     String getUserId();
+
      Set<String> getLikes();
 
      Set<String> getSaves();

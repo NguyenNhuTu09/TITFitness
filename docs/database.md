@@ -1,6 +1,28 @@
 # Database
 
-MongoDB holds `users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs` and `refresh_tokens`.
+MongoDB holds `users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens` and, for the
+social features, `follows`.
+
+## Social data
+
+| Collection | Fields | Indexes |
+| --- | --- | --- |
+| `follows` | `followerId`, `followeeId`, `status` (`ACTIVE` / `PENDING`), `createdAt` | unique `{followerId, followeeId}`; `{followeeId, status, createdAt: -1, _id: -1}`; `{followerId, status, createdAt: -1, _id: -1}` |
+| `users` (added fields) | `bio`, `privacy` (`privateAccount`, `defaultVisibility.{food,exercise,plan}`, `showFollowLists`, `showBody`), `stats` (`followers`, `following`, `likesReceived`) | unchanged |
+
+Follows are a collection of their own, not an array in the user document, because a user can have any number of
+followers. Following is an insert guarded by the unique index, so the same follow sent twice at once is stored
+once; `stats` only move (atomic `$inc`) when an insert or delete really happened, and a like only counts when the
+`likes` array really changed. A nightly job (`StatsReconciler`, 03:30 Vietnam time, also run after loading demo data)
+recomputes every counter from `follows` and the `likes` arrays, in case one ever drifts. It needs no transaction,
+so it works on a standalone MongoDB.
+
+Users created before these fields existed have no `privacy` or `stats`: the backend reads them as the defaults
+(public account, foods and exercises `PUBLIC`, plans `PRIVATE`, follow lists shown, body hidden) and zero counters,
+so no migration is needed.
+
+Lists of follows are paged by cursor (`?cursor=&size=`), newest first: the cursor holds `createdAt` and `_id` of the
+last item, so pages stay stable while new follows arrive.
 
 ## Upgrading a database from the old app
 
@@ -26,7 +48,7 @@ alone at startup but logged as a warning when they are unique; the demo data com
 ## Demo data (wipe and reseed)
 
 The `seed` profile is a one-off command that **deletes every document** in the app's collections
-(`users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens`) of the database set in
+(`users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens`, `follows`) of the database set in
 `backend/.env`, then loads fresh demo data and exits. Indexes the app declares are kept; leftover indexes from
 the old app that it does not declare (such as a unique `planName_1`) are dropped, since they can reject the
 demo data. It never runs on a normal start,
