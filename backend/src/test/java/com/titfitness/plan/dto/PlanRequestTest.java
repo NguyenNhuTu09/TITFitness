@@ -12,17 +12,17 @@ class PlanRequestTest {
 
      @Test
      void singleDayPlanIsValid() {
-          assertThat(new PlanRequest("Plan", START, START, null).isDateRangeValid()).isTrue();
+          assertThat(new PlanRequest("Plan", START, START, null, null).isDateRangeValid()).isTrue();
      }
 
      @Test
      void endBeforeStartIsInvalid() {
-          assertThat(new PlanRequest("Plan", START, START.minusDays(1), null).isDateRangeValid()).isFalse();
+          assertThat(new PlanRequest("Plan", START, START.minusDays(1), null, null).isDateRangeValid()).isFalse();
      }
 
      @Test
      void rangeIsCappedAt366Days() {
-          assertThat(new PlanRequest("Plan", START, START.plusDays(365), null).isDateRangeValid()).isTrue();
-          assertThat(new PlanRequest("Plan", START, START.plusDays(366), null).isDateRangeValid()).isFalse();
+          assertThat(new PlanRequest("Plan", START, START.plusDays(365), null, null).isDateRangeValid()).isTrue();
+          assertThat(new PlanRequest("Plan", START, START.plusDays(366), null, null).isDateRangeValid()).isFalse();
      }
 }

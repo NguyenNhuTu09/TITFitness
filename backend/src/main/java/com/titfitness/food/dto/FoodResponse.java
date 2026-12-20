@@ -3,6 +3,7 @@ package com.titfitness.food.dto;
 import java.time.Instant;
 import java.util.List;
 
+import com.titfitness.common.visibility.Visibility;
 import com.titfitness.food.Food;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -31,6 +32,7 @@ public record FoodResponse(
           int saveCount,
           boolean likedByMe,
           boolean savedByMe,
+          Visibility visibility,
           Instant createdAt,
           Instant updatedAt) {
 
@@ -56,6 +58,7 @@ public record FoodResponse(
                     food.saveCount(),
                     food.likedBy(viewerId),
                     food.savedBy(viewerId),
+                    food.getVisibility() == null ? Visibility.PUBLIC : food.getVisibility(),
                     food.getCreatedAt(),
                     food.getUpdatedAt());
      }

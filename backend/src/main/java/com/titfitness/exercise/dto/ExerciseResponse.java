@@ -3,6 +3,7 @@ package com.titfitness.exercise.dto;
 import java.time.Instant;
 import java.util.List;
 
+import com.titfitness.common.visibility.Visibility;
 import com.titfitness.exercise.Exercise;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -24,6 +25,7 @@ public record ExerciseResponse(
           int saveCount,
           boolean likedByMe,
           boolean savedByMe,
+          Visibility visibility,
           Instant createdAt,
           Instant updatedAt) {
 
@@ -47,6 +49,7 @@ public record ExerciseResponse(
                     exercise.saveCount(),
                     exercise.likedBy(viewerId),
                     exercise.savedBy(viewerId),
+                    exercise.getVisibility() == null ? Visibility.PUBLIC : exercise.getVisibility(),
                     exercise.getCreatedAt(),
                     exercise.getUpdatedAt());
      }

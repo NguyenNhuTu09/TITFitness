@@ -3,16 +3,20 @@ package com.titfitness.plan.dto;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
+import com.titfitness.common.visibility.Visibility;
+
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/** @param visibility optional; the author's default for plans when missing */
 public record PlanRequest(
           @NotBlank @Size(max = 150) String planName,
           @NotNull LocalDate dayStart,
           @NotNull LocalDate dayEnd,
-          @Size(max = 2000) String descPlan) {
+          @Size(max = 2000) String descPlan,
+          Visibility visibility) {
 
      public static final int MAX_DAYS = 366;
 
