@@ -31,6 +31,8 @@ import com.titfitness.plan.dto.PlanUpdateRequest;
 import com.titfitness.common.visibility.Visibility;
 import com.titfitness.common.web.PageResponse;
 import com.titfitness.social.visibility.VisibilityPolicy;
+import com.titfitness.social.ContentType;
+import com.titfitness.social.feed.ActivityService;
 import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.UserService;
 import com.titfitness.user.dto.PublicUserResponse;
@@ -62,6 +64,7 @@ public class PlanService {
      private final Clock clock;
      private final UserService userService;
      private final VisibilityPolicy visibilityPolicy;
+     private final ActivityService activities;
 
      public List<PlanResponse> findMine(CurrentUser currentUser) {
           List<Plan> plans = planRepository.findByUserIdOrderByDayStartDesc(currentUser.id());
@@ -78,6 +81,19 @@ public class PlanService {
           long total = mongoTemplate.count(query, Plan.class);
           List<Plan> plans = mongoTemplate.find(Query.of(query)
                     .with(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id"))).with(pageable), Plan.class);
+          return PageResponse.from(new PageImpl<>(plans, pageable, total), page -> toResponses(page, viewerId));
+     }
+
+     public enum ExploreSort { POPULAR, NEWEST }
+
+     /** PUBLIC plans of everyone, most copied first (POPULAR) or newest first. */
+     public PageResponse<PlanResponse> explore(String viewerId, ExploreSort sort, Pageable pageable) {
+          Query query = Query.query(Criteria.where("visibility").is(Visibility.PUBLIC));
+          long total = mongoTemplate.count(query, Plan.class);
+          Sort order = sort == ExploreSort.POPULAR
+                    ? Sort.by(Sort.Order.desc("copyCount"), Sort.Order.desc("createdAt"), Sort.Order.desc("_id"))
+                    : Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("_id"));
+          List<Plan> plans = mongoTemplate.find(Query.of(query).with(order).with(pageable), Plan.class);
           return PageResponse.from(new PageImpl<>(plans, pageable, total), page -> toResponses(page, viewerId));
      }
 
@@ -108,6 +124,7 @@ public class PlanService {
                     : PrivacySettings.of(userService.getById(currentUser.id())).defaultVisibility().plan());
           Plan saved = planRepository.save(plan);
           dayPlanRepository.saveAll(emptyDays(saved));
+          activities.shared(ContentType.PLAN, saved.getId(), saved.getUserId(), saved.getVisibility(), null);
           return toResponse(saved, List.of(), currentUser.id());
      }
 
@@ -126,6 +143,7 @@ public class PlanService {
                plan.setVisibility(request.visibility());
           }
           Plan saved = planRepository.save(plan);
+          activities.shared(ContentType.PLAN, saved.getId(), saved.getUserId(), saved.getVisibility(), null);
           return toResponse(saved, dayPlanRepository.findByPlanIdOrderByDateAsc(saved.getId()), currentUser.id());
      }
 
@@ -174,6 +192,7 @@ public class PlanService {
           Plan plan = getOwnedPlan(id, currentUser);
           dayPlanRepository.deleteByPlanId(plan.getId());
           planRepository.delete(plan);
+          activities.removed(ContentType.PLAN, plan.getId());
      }
 
      /** Others see the days without progress: items not done or skipped, and no day notes. */

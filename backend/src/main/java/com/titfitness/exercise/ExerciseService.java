@@ -30,6 +30,8 @@ import com.titfitness.user.PrivacySettings;
 import com.titfitness.user.UserService;
 import com.titfitness.common.visibility.Visibility;
 import com.titfitness.social.visibility.VisibilityPolicy;
+import com.titfitness.social.ContentType;
+import com.titfitness.social.feed.ActivityService;
 import com.titfitness.user.UserStatsUpdater;
 import com.titfitness.user.dto.PublicUserResponse;
 
@@ -50,6 +52,7 @@ public class ExerciseService {
      private final UserService userService;
      private final UserStatsUpdater userStats;
      private final VisibilityPolicy visibilityPolicy;
+     private final ActivityService activities;
      private final MongoTemplate mongoTemplate;
      private final ReactionService reactionService;
 
@@ -119,7 +122,9 @@ public class ExerciseService {
           apply(request, exercise);
           exercise.setVisibility(request.visibility() != null ? request.visibility()
                     : PrivacySettings.of(userService.getById(currentUser.id())).defaultVisibility().exercise());
-          return toResponse(exerciseRepository.save(exercise), currentUser.id());
+          Exercise saved = exerciseRepository.save(exercise);
+          activities.shared(ContentType.EXERCISE, saved.getId(), saved.getUserId(), saved.getVisibility(), saved.getCreatedAt());
+          return toResponse(saved, currentUser.id());
      }
 
      public ExerciseResponse update(String id, ExerciseRequest request, CurrentUser currentUser) {
@@ -129,7 +134,9 @@ public class ExerciseService {
           if (request.visibility() != null) {
                exercise.setVisibility(request.visibility());
           }
-          return toResponse(exerciseRepository.save(exercise), currentUser.id());
+          Exercise saved = exerciseRepository.save(exercise);
+          activities.shared(ContentType.EXERCISE, saved.getId(), saved.getUserId(), saved.getVisibility(), null);
+          return toResponse(saved, currentUser.id());
      }
 
      /** Like / unlike or save / unsave; idempotent. */
@@ -142,6 +149,7 @@ public class ExerciseService {
           Exercise exercise = getExercise(id);
           currentUser.requireOwnerOrAdmin(exercise.getUserId());
           exerciseRepository.delete(exercise);
+          activities.removed(ContentType.EXERCISE, exercise.getId());
           // Likes on a deleted item no longer count for its author.
           userStats.add(exercise.getUserId(), UserStatsUpdater.LIKES_RECEIVED, -exercise.likeCount());
      }
@@ -164,7 +172,8 @@ public class ExerciseService {
           return toResponses(List.of(exercise), viewerId).getFirst();
      }
 
-     private List<ExerciseResponse> toResponses(List<Exercise> exercises, String viewerId) {
+     /** Responses for many items, authors loaded in one query. */
+     public List<ExerciseResponse> toResponses(List<Exercise> exercises, String viewerId) {
           Map<String, PublicUserResponse> authors = userService.publicProfiles(
                     exercises.stream().map(Exercise::getUserId).toList());
           return exercises.stream()

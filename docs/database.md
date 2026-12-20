@@ -1,7 +1,7 @@
 # Database
 
 MongoDB holds `users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens` and, for the
-social features, `follows`.
+social features, `follows` and `activities`.
 
 ## Social data
 
@@ -10,6 +10,7 @@ social features, `follows`.
 | `follows` | `followerId`, `followeeId`, `status` (`ACTIVE` / `PENDING`), `createdAt` | unique `{followerId, followeeId}`; `{followeeId, status, createdAt: -1, _id: -1}`; `{followerId, status, createdAt: -1, _id: -1}` |
 | `foods`, `exercises` (added) | `visibility` (`PUBLIC` / `FOLLOWERS` / `PRIVATE`; missing = `PUBLIC`) | `{userID, visibility, createdAt: -1}` |
 | `plans` (added) | `visibility` (missing = `PRIVATE`), `copyCount`, `copiedFrom` (`planId`, `ownerId`) | `{userId, visibility, createdAt: -1}`; `{visibility, copyCount: -1}` |
+| `activities` | `actorId`, `type` (`FOOD` / `EXERCISE` / `PLAN`), `refId`, `visibility`, `createdAt` | `{actorId, createdAt: -1, _id: -1}`; unique `{type, refId}` |
 | `users` (added fields) | `bio`, `privacy` (`privateAccount`, `defaultVisibility.{food,exercise,plan}`, `showFollowLists`, `showBody`), `stats` (`followers`, `following`, `likesReceived`) | unchanged |
 
 Follows are a collection of their own, not an array in the user document, because a user can have any number of
@@ -23,6 +24,14 @@ Who may see an item is decided in one place, `VisibilityPolicy`: the author sees
 everyone, `FOLLOWERS` for the author's followers (on the author's profile and in their feed, never in the library),
 `PRIVATE` for the author only; a private account shows nothing on its profile to non-followers. Items without a
 `visibility` keep their old behaviour (foods and exercises public, plans private), so no migration is needed.
+
+The feed is built when it is read (fan-out on read): `activities` has one entry per shared item (none for
+`PRIVATE` ones; a plan is posted when it is first shared), kept in step whenever an item is created, changed or
+deleted. `GET /feed` takes the activities of the followed accounts, newest first by cursor, then loads the items with
+one query per type. Nothing is written per follower when someone posts, which fits a few hundred follows per user
+and makes unfollow instant; past thousands of follows per user, switch to fan-out on write (an inbox entry per
+follower). Content from before the feed existed has no activity: the demo data command rebuilds them
+(`ActivityService.rebuild`).
 
 Users created before these fields existed have no `privacy` or `stats`: the backend reads them as the defaults
 (public account, foods and exercises `PUBLIC`, plans `PRIVATE`, follow lists shown, body hidden) and zero counters,
@@ -55,7 +64,7 @@ alone at startup but logged as a warning when they are unique; the demo data com
 ## Demo data (wipe and reseed)
 
 The `seed` profile is a one-off command that **deletes every document** in the app's collections
-(`users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens`, `follows`) of the database set in
+(`users`, `foods`, `exercises`, `plans`, `dayplans`, `body_logs`, `refresh_tokens`, `follows`, `activities`) of the database set in
 `backend/.env`, then loads fresh demo data and exits. Indexes the app declares are kept; leftover indexes from
 the old app that it does not declare (such as a unique `planName_1`) are dropped, since they can reject the
 demo data. It never runs on a normal start,
@@ -67,6 +76,8 @@ What it creates:
 - 24 foods and 18 exercises with likes and saves
 - 2 plans per regular user (one in progress around today, one completed) with ticked meals and workouts
 - about 3 months of weight entries per regular user
+- follows (every account follows the next three), shared plans (finished ones public, current ones for
+  followers) and the feed entries for all of it
 
 Images are links, nothing is uploaded or committed: food photos from [TheMealDB](https://www.themealdb.com),
 exercise photos from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain),

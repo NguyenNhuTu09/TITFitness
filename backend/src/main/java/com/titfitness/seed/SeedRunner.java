@@ -1,6 +1,7 @@
 package com.titfitness.seed;
 
 import com.titfitness.social.StatsReconciler;
+import com.titfitness.social.feed.ActivityService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ class SeedRunner implements ApplicationRunner {
      private final SeedProperties properties;
      private final DemoDataSeeder seeder;
      private final StatsReconciler statsReconciler;
+     private final ActivityService activityService;
      private final ConfigurableApplicationContext context;
 
      @Override
@@ -44,7 +46,8 @@ class SeedRunner implements ApplicationRunner {
                log.info("Dropped old indexes: {}", result.droppedIndexes());
           }
           log.info("Inserted: {}", result.inserted());
-          // Follower and like counters of the demo users, computed from the inserted data.
+          // Feed entries and follower / like counters of the demo users, computed from the inserted data.
+          log.info("Activities: {}", activityService.rebuild());
           statsReconciler.reconcile();
           log.info("Demo accounts (password '{}'): {}", properties.demoPassword(), result.demoEmails());
 
