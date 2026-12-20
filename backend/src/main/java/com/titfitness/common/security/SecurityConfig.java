@@ -52,6 +52,8 @@ public class SecurityConfig {
                               .requestMatchers("/error").permitAll()
                               .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                               .requestMatchers(API_DOCS).permitAll()
+                              // WebSocket handshake: the token is checked in the STOMP CONNECT frame instead.
+                              .requestMatchers(HttpMethod.GET, "/ws").permitAll()
                               .requestMatchers(HttpMethod.POST,
                                         "/api/v1/auth/register",
                                         "/api/v1/auth/login",
